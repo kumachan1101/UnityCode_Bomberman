@@ -79,20 +79,28 @@ public class BomMover : MonoBehaviour
             return;
         }
 
-        Vector3 targetCell = settledCell + moveDirection;
-        if (isCellBlocked != null && isCellBlocked(targetCell))
+        float remaining = moveSpeed * Mathf.Max(0f, deltaTime) * 2f;
+        do
         {
-            ForceStopAt(settledCell);
-            return;
-        }
+            Vector3 targetCell = settledCell + moveDirection;
+            if (isCellBlocked != null && isCellBlocked(targetCell))
+            {
+                ForceStopAt(settledCell);
+                return;
+            }
 
-        float distance = moveSpeed * Mathf.Max(0f, deltaTime) * 2f;
-        transform.position = Vector3.MoveTowards(transform.position, targetCell, distance);
-        if ((transform.position - targetCell).sqrMagnitude <= 0.000001f)
-        {
+            float distance = (targetCell - transform.position).magnitude;
+            if (remaining < distance)
+            {
+                transform.position = Vector3.MoveTowards(transform.position, targetCell, remaining);
+                return;
+            }
+
             transform.position = targetCell;
             settledCell = targetCell;
+            remaining -= distance;
         }
+        while (remaining > 0f);
     }
 
     public void ForceStop()

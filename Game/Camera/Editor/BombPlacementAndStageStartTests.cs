@@ -77,6 +77,52 @@ public class BombPlacementAndStageStartTests
         }
     }
 
+    [TestCase(2)]
+    [TestCase(5)]
+    [TestCase(60)]
+    public void UnblockedBombTravelsTheSameDistanceInOneSecond(int fps)
+    {
+        GameObject bomb = new GameObject("Moving bomb");
+        try
+        {
+            BomMover mover = bomb.AddComponent<BomMover>();
+            mover.ReqMove(Vector3.right, 5);
+            for (int frame = 0; frame < fps; frame++)
+                mover.Advance(1f / fps, cell => false);
+
+            Assert.That(bomb.transform.position.x, Is.EqualTo(10f).Within(0.0001f));
+            mover.Advance(0.5f, cell => cell.x == 13f);
+            Assert.That(mover.SettledCell.x, Is.EqualTo(12f));
+            Assert.That(mover.IsMoving, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(bomb);
+        }
+    }
+
+    [Test]
+    public void PlacementReleasesDestroyedSlotsAndKeepsLiveBombs()
+    {
+        var list = new BomListManager();
+        var expired = new GameObject("Expired bomb");
+        var live = new GameObject("Live bomb");
+        try
+        {
+            list.Add(expired);
+            list.Add(live);
+            Object.DestroyImmediate(expired);
+            Assert.That(list.IsBomAvailable(Vector3.right, 2), Is.True);
+            Assert.That(list.IsBomAvailable(live.transform.position, 2), Is.False);
+            Assert.That(list.IsBomAvailable(Vector3.right, 1), Is.False);
+        }
+        finally
+        {
+            if (expired != null) Object.DestroyImmediate(expired);
+            Object.DestroyImmediate(live);
+        }
+    }
+
     [Test]
     public void NewlyOccupiedTargetReturnsPartiallyMovedBombToSafeCell()
     {

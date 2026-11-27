@@ -124,6 +124,59 @@ public class PlayerMovementTests
         Assert.That(clamped, Is.EqualTo(new Vector3(37f, 3f, 2f)));
     }
 
+    [TestCase(0.02f)]
+    [TestCase(0.10f)]
+    [TestCase(0.25f)]
+    public void FloorAndInputCannotPushThroughThinInteriorWall(float step)
+    {
+        Physics.autoSimulation = false;
+        Time.fixedDeltaTime = step;
+        body.position = new Vector3(8f, 0.5f, 8f);
+        wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        wall.transform.position = new Vector3(10f, 0.5f, 8f);
+        wall.transform.localScale = new Vector3(0.1f, 3f, 8f);
+        GameObject floorObject = new GameObject("Conveyor");
+        try
+        {
+            ObjMove floor = floorObject.AddComponent<ObjMove>();
+            floor.moveSpeed = 20f;
+            Collider playerCollider = player.GetComponent<Collider>();
+            Physics.SyncTransforms();
+            movement.Move(Vector3.right);
+            for (int i = 0; i < 30; i++)
+            {
+                Vector3 beforePush = body.position;
+                floor.SendMessage("OnTriggerStay", playerCollider);
+                floor.SendMessage("OnTriggerStay", playerCollider);
+                Assert.That(body.position, Is.EqualTo(beforePush));
+                InvokePrivate("FixedUpdate");
+                Physics.Simulate(step);
+                // Wall near face at 9.95, player radius 0.5.
+                Assert.That(body.position.x, Is.LessThanOrEqualTo(9.46f));
+            }
+            Assert.That(body.position.x, Is.GreaterThan(9.3f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(floorObject);
+        }
+    }
+
+    [Test]
+    public void FloorPushIsConsumedOnceAndKeepsVerticalVelocity()
+    {
+        body.position = new Vector3(8f, 0.5f, 8f);
+        body.velocity = Vector3.down;
+        ObjMove floor = player.AddComponent<ObjMove>();
+        movement.QueueFloorVelocity(floor, Vector3.right * 2f);
+        movement.QueueFloorVelocity(floor, Vector3.right * 2f);
+        InvokePrivate("FixedUpdate");
+        Assert.That(body.velocity.x, Is.EqualTo(2f).Within(0.001f));
+        Assert.That(body.velocity.y, Is.EqualTo(-1f));
+        InvokePrivate("FixedUpdate");
+        Assert.That(body.velocity.x, Is.Zero.Within(0.001f));
+    }
+
     private void InvokePrivate(string methodName)
     {
         typeof(PlayerMovement).GetMethod(methodName, PrivateInstance).Invoke(movement, null);

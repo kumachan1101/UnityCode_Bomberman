@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class BomListManager
 {
-    private List<GameObject> bomList = new List<GameObject>();
+    private readonly List<GameObject> bomList = new List<GameObject>();
 
     public void Add(GameObject bom)
     {
@@ -26,6 +26,8 @@ public class BomListManager
 
     public bool IsBomAvailable(Vector3 position, int maxBomNum)
     {
+        // Unity treats destroyed objects as null. Remove their slots before scanning live bombs.
+        bomList.RemoveAll(bom => bom == null);
         if (maxBomNum <= GetCurrentBomNum())
         {
             return false;

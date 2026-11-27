@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using Photon.Pun;
 
@@ -14,6 +15,8 @@ public class PlayerMovement : MonoBehaviour
     private Rigidbody playerRigidbody;
     private PhotonView photonView;
     private Vector3 requestedDirection;
+    private Vector3 floorVelocity;
+    private readonly HashSet<ObjMove> pushingFloors = new HashSet<ObjMove>();
     private bool requiresLocalOwnership;
     private bool wasLocallyControlled;
 
@@ -69,11 +72,30 @@ public class PlayerMovement : MonoBehaviour
         playerAnimation.SetWalking(false);
     }
 
+    // Trigger notifications arrive after simulation. Consume the floor push once on the next step.
+    public void QueueFloorVelocity(ObjMove floor, Vector3 velocity)
+    {
+        if (isActiveAndEnabled && pushingFloors.Add(floor))
+            floorVelocity += Vector3.ProjectOnPlane(velocity, Vector3.up);
+    }
+
+    private void OnDisable()
+    {
+        ClearFloorPush();
+    }
+
+    private void ClearFloorPush()
+    {
+        floorVelocity = Vector3.zero;
+        pushingFloors.Clear();
+    }
+
     private void FixedUpdate()
     {
         bool canControl = CanControlMovement();
         if (!canControl)
         {
+            ClearFloorPush();
             if (wasLocallyControlled)
             {
                 playerRigidbody.velocity = Vector3.zero;
@@ -90,9 +112,22 @@ public class PlayerMovement : MonoBehaviour
             playerRigidbody.position = position;
         }
 
-        Vector3 desiredVelocity = requestedDirection * moveSpeed;
+        Vector3 desiredVelocity = requestedDirection * moveSpeed + floorVelocity;
+        ClearFloorPush();
         float fixedDeltaTime = Mathf.Max(Time.fixedDeltaTime, Mathf.Epsilon);
-        Vector3 predictedPosition = ClampToPlayableArea(position + desiredVelocity * fixedDeltaTime);
+        Vector3 displacement = desiredVelocity * fixedDeltaTime;
+        float distance = displacement.magnitude;
+        if (distance > BoundaryTolerance &&
+            playerRigidbody.SweepTest(displacement / distance, out RaycastHit hit, distance,
+                QueryTriggerInteraction.Ignore) &&
+            (hit.rigidbody == null || hit.rigidbody.isKinematic))
+        {
+            // Keep tangential travel along walls. CCD still resolves dynamic contacts, including kicks.
+            Vector3 normal = Vector3.ProjectOnPlane(hit.normal, Vector3.up).normalized;
+            Vector3 remaining = displacement * (1f - hit.distance / distance);
+            displacement -= normal * Mathf.Min(0f, Vector3.Dot(remaining, normal));
+        }
+        Vector3 predictedPosition = ClampToPlayableArea(position + displacement);
 
         // 物理ステップ1回で外壁の外側へ到達しない速度に制限する。
         desiredVelocity.x = (predictedPosition.x - position.x) / fixedDeltaTime;
