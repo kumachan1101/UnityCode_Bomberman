@@ -141,13 +141,14 @@ public class PlayerMovementTests
             ObjMove floor = floorObject.AddComponent<ObjMove>();
             floor.moveSpeed = 20f;
             Collider playerCollider = player.GetComponent<Collider>();
+            MethodInfo onTriggerStay = typeof(ObjMove).GetMethod("OnTriggerStay", PrivateInstance);
             Physics.SyncTransforms();
             movement.Move(Vector3.right);
             for (int i = 0; i < 30; i++)
             {
                 Vector3 beforePush = body.position;
-                floor.SendMessage("OnTriggerStay", playerCollider);
-                floor.SendMessage("OnTriggerStay", playerCollider);
+                onTriggerStay.Invoke(floor, new object[] { playerCollider });
+                onTriggerStay.Invoke(floor, new object[] { playerCollider });
                 Assert.That(body.position, Is.EqualTo(beforePush));
                 InvokePrivate("FixedUpdate");
                 Physics.Simulate(step);
@@ -166,6 +167,7 @@ public class PlayerMovementTests
     public void FloorPushIsConsumedOnceAndKeepsVerticalVelocity()
     {
         body.position = new Vector3(8f, 0.5f, 8f);
+        body.constraints &= ~RigidbodyConstraints.FreezePositionY;
         body.velocity = Vector3.down;
         ObjMove floor = player.AddComponent<ObjMove>();
         movement.QueueFloorVelocity(floor, Vector3.right * 2f);
