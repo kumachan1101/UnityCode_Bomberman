@@ -15,10 +15,14 @@ public class Explosion_Base : MonoBehaviour
     }
 
     private bool Setup(){
-        soundManager = GameObject.Find("SoundManager").GetComponent<SoundManager>();
+		GameObject soundObject = GameObject.Find("SoundManager");
+        soundManager = soundObject == null ? null : soundObject.GetComponent<SoundManager>();
 		cExplosionManager = GameObject.Find("ExplosionManager").GetComponent<ExplosionManager>();
         cField = GameObject.Find("Field").GetComponent<BlockCreateManager>();
-        soundManager.PlaySoundEffect("EXPLOISON");
+        if (soundManager != null) soundManager.PlaySoundEffect("EXPLOISON");
+        ExplosionImpactFeedback feedback = GetComponent<ExplosionImpactFeedback>();
+        if (feedback == null) feedback = gameObject.AddComponent<ExplosionImpactFeedback>();
+        feedback.Play(transform.position);
         if (Library_Base.IsPositionOutOfBounds(transform.position)){
             DestroySync(this.gameObject);
             return false;

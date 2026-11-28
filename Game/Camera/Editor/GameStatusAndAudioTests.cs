@@ -539,10 +539,15 @@ public sealed class GameStatusAndAudioTests
         Assert.That(source.volume, Is.EqualTo(SoundManager.MasterOutputVolume).Within(0.001f));
         Assert.That(SoundManager.DropBombVolumeScale, Is.LessThanOrEqualTo(0.5f));
         Assert.That(SoundManager.GetItemVolumeScale, Is.LessThanOrEqualTo(0.4f));
-        Assert.That(SoundManager.ExplosionVolumeScale, Is.LessThanOrEqualTo(0.55f));
+        Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.6f, 0.8f));
+        Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.6f, 0.8f));
+        Assert.That(sound.ExplosionLayerCount, Is.EqualTo(2));
+        Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
+            Is.GreaterThanOrEqualTo(3));
         AssertComfortableClip(sound.sDropBomb, "bomb_place_soft", 0.12f, 0.22f);
         AssertComfortableClip(sound.sGetItem, "item_collect_soft", 0.25f, 0.40f);
         AssertComfortableClip(sound.sExploison, "explosion_soft", 0.45f, 0.65f);
+        AssertComfortableClip(sound.ExplosionImpactClip, "explosion_impact_layer", 0.6f, 0.75f);
 
         int before = sound.PlayedEffectCount;
         Assert.That(sound.PlaySoundEffect("DROPBOMB"), Is.True);
@@ -571,6 +576,7 @@ public sealed class GameStatusAndAudioTests
             "Rapid item chimes should not stack into a piercing peak.");
         Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeItem + 1));
         Assert.That(sound.PlaySoundEffect("EXPLOISON"), Is.True);
+        Assert.That(sound.LastExplosionPitch, Is.InRange(0.93f, 1.07f));
         Assert.That(sound.PlaySoundEffect("EXPLOISON"), Is.False,
             "Simultaneous explosion tiles should share one sound burst.");
 

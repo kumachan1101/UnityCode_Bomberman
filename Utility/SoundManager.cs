@@ -4,10 +4,11 @@ using UnityEngine;
 public class SoundManager : MonoBehaviour
 {
     public const string SoundEnabledPreference = "Bomberman.SoundEnabled";
-    public const float MasterOutputVolume = 0.55f;
+    public const float MasterOutputVolume = 0.68f;
     public const float DropBombVolumeScale = 0.42f;
-    public const float GetItemVolumeScale = 0.34f;
-    public const float ExplosionVolumeScale = 0.50f;
+    public const float GetItemVolumeScale = 0.38f;
+    public const float ExplosionVolumeScale = 0.68f;
+    public const float ExplosionImpactVolumeScale = 0.72f;
     public const float DropBombCooldownSeconds = 0.06f;
     public const float GetItemCooldownSeconds = 0.08f;
     public const float ExplosionCooldownSeconds = 0.10f;
@@ -22,6 +23,8 @@ public class SoundManager : MonoBehaviour
 
     private static SoundManager instance = null;
     private AudioSource audioSource;
+    private AudioSource explosionSource;
+    private AudioSource impactSource;
     private float nextDropBombTime;
     private float nextGetItemTime;
     private float nextExplosionTime;
@@ -29,8 +32,13 @@ public class SoundManager : MonoBehaviour
     public static SoundManager Instance => instance;
     public int PlayedEffectCount { get; private set; }
     public bool IsSoundEnabled { get; private set; }
+    public AudioClip ExplosionImpactClip { get; private set; }
+    public float LastExplosionPitch { get; private set; } = 1f;
+    public int ExplosionLayerCount => ExplosionImpactClip == null ? 1 : 2;
     public bool IsAudioReady => audioSource != null &&
-        sDropBomb != null && sGetItem != null && sExploison != null;
+        explosionSource != null && impactSource != null &&
+        sDropBomb != null && sGetItem != null && sExploison != null &&
+        ExplosionImpactClip != null;
 
     private void Awake()
     {
@@ -43,10 +51,10 @@ public class SoundManager : MonoBehaviour
             LoadComfortableSoundEffects();
             audioSource = GetComponent<AudioSource>();
             if (audioSource == null) audioSource = gameObject.AddComponent<AudioSource>();
-            audioSource.playOnAwake = false;
-            audioSource.loop = false;
-            audioSource.spatialBlend = 0f;
-            audioSource.volume = MasterOutputVolume;
+            ConfigureSource(audioSource);
+            explosionSource = CreateLayerSource("ExplosionBodyAudio");
+            impactSource = CreateLayerSource("ExplosionImpactAudio");
+            ExplosionImpactClip = CreateExplosionImpactClip();
             ApplySoundEnabled(PlayerPrefs.GetInt(SoundEnabledPreference, 1) != 0);
         }
         else
@@ -103,9 +111,81 @@ public class SoundManager : MonoBehaviour
                 break;
         }
 
-        audioSource.PlayOneShot(clipToPlay, volumeScale);
+        if (effectName == "EXPLOISON")
+        {
+            PlayExplosionLayers(clipToPlay);
+        }
+        else
+        {
+            audioSource.PlayOneShot(clipToPlay, volumeScale);
+        }
         PlayedEffectCount++;
         return true;
+    }
+
+    private void PlayExplosionLayers(AudioClip bodyClip)
+    {
+        LastExplosionPitch = Random.Range(0.93f, 1.07f);
+        explosionSource.pitch = LastExplosionPitch;
+        impactSource.pitch = Random.Range(0.97f, 1.03f);
+        explosionSource.PlayOneShot(bodyClip, ExplosionVolumeScale);
+        impactSource.PlayOneShot(ExplosionImpactClip, ExplosionImpactVolumeScale);
+    }
+
+    private AudioSource CreateLayerSource(string sourceName)
+    {
+        GameObject layer = new GameObject(sourceName);
+        layer.transform.SetParent(transform, false);
+        AudioSource source = layer.AddComponent<AudioSource>();
+        ConfigureSource(source);
+        return source;
+    }
+
+    private static void ConfigureSource(AudioSource source)
+    {
+        source.playOnAwake = false;
+        source.loop = false;
+        source.spatialBlend = 0f;
+        source.volume = MasterOutputVolume;
+    }
+
+    private static AudioClip CreateExplosionImpactClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.68f;
+        int sampleCount = Mathf.RoundToInt(sampleRate * duration);
+        float[] samples = new float[sampleCount];
+        System.Random random = new System.Random(19771101);
+        float filteredNoise = 0f;
+        float peak = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = i / (float)sampleRate;
+            float attack = Mathf.Clamp01(time / 0.006f);
+            float randomSample = (float)(random.NextDouble() * 2d - 1d);
+            filteredNoise = Mathf.Lerp(filteredNoise, randomSample, 0.075f);
+
+            float fallingFrequency = Mathf.Lerp(68f, 34f, time / duration);
+            float subBass = Mathf.Sin(2f * Mathf.PI * fallingFrequency * time) *
+                Mathf.Exp(-4.8f * time);
+            float body = filteredNoise * Mathf.Exp(-5.5f * time);
+            float crack = randomSample * Mathf.Exp(-38f * time);
+            float endFade = Mathf.Clamp01((duration - time) / 0.055f);
+            float sample = (subBass * 0.62f + body * 0.44f + crack * 0.24f) *
+                attack * endFade;
+            samples[i] = sample;
+            peak = Mathf.Max(peak, Mathf.Abs(sample));
+        }
+
+        // Leave headroom because the impact layer is mixed with the explosion body.
+        float normalization = peak > 0f ? 0.74f / peak : 1f;
+        for (int i = 0; i < samples.Length; i++) samples[i] *= normalization;
+
+        AudioClip clip = AudioClip.Create("explosion_impact_layer", sampleCount,
+            1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     private void LoadComfortableSoundEffects()
@@ -130,5 +210,7 @@ public class SoundManager : MonoBehaviour
     {
         IsSoundEnabled = enabled;
         if (audioSource != null) audioSource.mute = !enabled;
+        if (explosionSource != null) explosionSource.mute = !enabled;
+        if (impactSource != null) impactSource.mute = !enabled;
     }
 }

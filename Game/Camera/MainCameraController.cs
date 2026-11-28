@@ -20,8 +20,16 @@ public class MainCameraController : MonoBehaviour
     private Quaternion overviewRotation;
     private float overviewFieldOfView;
     private float nextTargetSearchTime;
+    private Vector3 baseCameraPosition;
+    private Quaternion baseCameraRotation;
+    private float impactShakeRemaining;
+    private float impactShakeDuration;
+    private float impactShakeMagnitude;
 
     private const float TargetSearchInterval = 0.5f;
+
+    public float ImpactShakeRemaining => impactShakeRemaining;
+    public float ImpactShakeMagnitude => impactShakeMagnitude;
 
     void Awake()
     {
@@ -37,6 +45,7 @@ public class MainCameraController : MonoBehaviour
         overviewPosition = transform.position;
         overviewRotation = transform.rotation;
         overviewFieldOfView = followCamera.fieldOfView;
+        SetBaseCameraPose(overviewPosition, overviewRotation);
 
         // Keep existing prefab references, but give automatic following sole control.
         CameraControlWithButtons buttons = GetComponent<CameraControlWithButtons>();
@@ -111,7 +120,7 @@ public class MainCameraController : MonoBehaviour
         followTarget = null;
         nextTargetSearchTime = 0f;
         followVelocity = Vector3.zero;
-        transform.SetPositionAndRotation(overviewPosition, overviewRotation);
+        SetBaseCameraPose(overviewPosition, overviewRotation);
         followCamera.fieldOfView = overviewFieldOfView;
         FindLocalPlayer();
     }
@@ -119,6 +128,7 @@ public class MainCameraController : MonoBehaviour
     void LateUpdate()
     {
         UpdateFollow(Time.deltaTime);
+        UpdateImpactShake(Time.unscaledDeltaTime);
     }
 
     private void UpdateFollow(float deltaTime)
@@ -159,7 +169,61 @@ public class MainCameraController : MonoBehaviour
     private void ApplyFollowPosition()
     {
         // Keep north fixed so movement controls do not rotate with the character.
-        transform.SetPositionAndRotation(followPosition + followOffset,
+        SetBaseCameraPose(followPosition + followOffset,
             Quaternion.LookRotation(-followOffset, Vector3.up));
+    }
+
+    private void SetBaseCameraPose(Vector3 position, Quaternion rotation)
+    {
+        baseCameraPosition = position;
+        baseCameraRotation = rotation;
+        transform.SetPositionAndRotation(position, rotation);
+    }
+
+    public static void AddExplosionImpulse(Vector3 worldPosition, float strength = 1f)
+    {
+        if (instance == null || strength <= 0f) return;
+        instance.ApplyExplosionImpulse(worldPosition, strength);
+    }
+
+    public void ApplyExplosionImpulse(Vector3 worldPosition, float strength = 1f)
+    {
+        if (strength <= 0f) return;
+        float distance = Vector3.Distance(baseCameraPosition, worldPosition);
+        float proximity = 1f - Mathf.Clamp01(distance / 28f);
+        float magnitude = Mathf.Lerp(0.045f, 0.22f, proximity) *
+            Mathf.Clamp(strength, 0.25f, 1.5f);
+        float duration = Mathf.Lerp(0.14f, 0.28f, proximity);
+        impactShakeMagnitude = Mathf.Max(impactShakeMagnitude, magnitude);
+        impactShakeDuration = Mathf.Max(impactShakeDuration, duration);
+        impactShakeRemaining = Mathf.Max(impactShakeRemaining, duration);
+    }
+
+    public void AdvanceImpactShake(float unscaledDeltaTime)
+    {
+        UpdateImpactShake(unscaledDeltaTime);
+    }
+
+    private void UpdateImpactShake(float unscaledDeltaTime)
+    {
+        if (impactShakeRemaining <= 0f)
+        {
+            transform.SetPositionAndRotation(baseCameraPosition, baseCameraRotation);
+            impactShakeMagnitude = 0f;
+            return;
+        }
+
+        impactShakeRemaining = Mathf.Max(0f, impactShakeRemaining - unscaledDeltaTime);
+        float progress = impactShakeDuration <= 0f ? 1f :
+            1f - impactShakeRemaining / impactShakeDuration;
+        float envelope = 1f - progress;
+        float phase = Time.unscaledTime * 48f;
+        float horizontal = (Mathf.PerlinNoise(phase, 0.17f) - 0.5f) * 2f;
+        float vertical = (Mathf.PerlinNoise(0.43f, phase) - 0.5f) * 2f;
+        Vector3 localOffset = new Vector3(horizontal, vertical * 0.65f, 0f) *
+            impactShakeMagnitude * envelope;
+        float roll = horizontal * impactShakeMagnitude * envelope * 7f;
+        transform.SetPositionAndRotation(baseCameraPosition + baseCameraRotation * localOffset,
+            baseCameraRotation * Quaternion.Euler(vertical * 0.35f, horizontal * 0.45f, roll));
     }
 }
