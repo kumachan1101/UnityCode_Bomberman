@@ -17,13 +17,13 @@ public class ImpactEffectsTests
 
         Assert.That(feedback.IsPlaying, Is.True);
         Assert.That(feedback.LastWorldPosition, Is.EqualTo(position));
-        Assert.That(feedback.ParticleSystemCount, Is.EqualTo(2));
+        Assert.That(feedback.ParticleSystemCount, Is.EqualTo(4));
         Assert.That(feedback.HasShockwave, Is.True);
         Assert.That(feedback.HasImpactLight, Is.True);
         Assert.That(explosion.transform.Find("ImpactFx/FlashCore"), Is.Not.Null);
         Assert.That(explosion.transform.Find("ImpactFx/ShockwaveRing"), Is.Not.Null);
         Assert.That(explosion.GetComponentsInChildren<ParticleSystem>(true).Length,
-            Is.EqualTo(2));
+            Is.EqualTo(4));
         Assert.That(explosion.GetComponentInChildren<Light>(true).enabled, Is.True);
 
         feedback.Advance(ExplosionImpactFeedback.EffectLifetimeSeconds + 0.08f);
@@ -37,7 +37,7 @@ public class ImpactEffectsTests
         Assert.That(feedback.IsPlaying, Is.True,
             "The pooled explosion object must replay its effect without rebuilding it.");
         Assert.That(explosion.GetComponentsInChildren<ParticleSystem>(true).Length,
-            Is.EqualTo(2));
+            Is.EqualTo(4));
 
         Object.DestroyImmediate(explosion);
         yield return null;

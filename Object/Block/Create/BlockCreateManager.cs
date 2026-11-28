@@ -185,6 +185,7 @@ public class GroundBlockManager : MonoBehaviour
             {
                 GameObject g1 = Instantiate(GroundPrefab);
                 g1.transform.position = new Vector3(x, y1, z);
+                ModernVisualStyle.ApplyBlock(g1, ModernBlockKind.Ground);
                 GroundList.Add(g1);
             }
         }
@@ -219,6 +220,7 @@ public class FixedWallBlockManager : MonoBehaviour
                 {
                     GameObject g2 = Instantiate(FixedWallPrefab);
                     g2.transform.position = new Vector3(x, y2, z);
+                    ModernVisualStyle.ApplyBlock(g2, ModernBlockKind.Fixed);
                     FixedWallList.Add(g2);
                 }
             }
@@ -256,6 +258,7 @@ public class BrokenBlockManager : MonoBehaviourPunCallbacks
     {
         GameObject g = Instantiate(BrokenPrefab);
         g.transform.position = new Vector3(x, y, z);
+        ModernVisualStyle.ApplyBlock(g, ModernBlockKind.Destructible);
         BrokenList.Add(g);
     }
 

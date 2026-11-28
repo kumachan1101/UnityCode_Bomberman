@@ -54,6 +54,7 @@ public class Bom_Base : MonoBehaviour
         cField = gField.GetComponent<BlockCreateManager>();
         moveManager = gameObject.AddComponent<Bom_Base_MoveManager>();
         materialHandler = gameObject.AddComponent<Bom_Base_MaterialHandler>();
+        ModernVisualStyle.ApplyBomb(gameObject);
     }
 
     void Start()

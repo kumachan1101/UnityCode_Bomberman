@@ -12,6 +12,7 @@ public class Player_Base : MonoBehaviourPunCallbacks
             gameObject.AddComponent<PlayerInvincibility>();
         if (GetComponent<PlayerItemMagnet>() == null)
             gameObject.AddComponent<PlayerItemMagnet>();
+        ModernVisualStyle.ApplyPlayer(gameObject);
    }    
     void Start ()
     {

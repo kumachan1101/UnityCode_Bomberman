@@ -20,6 +20,7 @@ public class Explosion_Base : MonoBehaviour
 		cExplosionManager = GameObject.Find("ExplosionManager").GetComponent<ExplosionManager>();
         cField = GameObject.Find("Field").GetComponent<BlockCreateManager>();
         if (soundManager != null) soundManager.PlaySoundEffect("EXPLOISON");
+        ModernVisualStyle.ApplyExplosion(gameObject);
         ExplosionImpactFeedback feedback = GetComponent<ExplosionImpactFeedback>();
         if (feedback == null) feedback = gameObject.AddComponent<ExplosionImpactFeedback>();
         feedback.Play(transform.position);

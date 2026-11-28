@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class ExplosionImpactFeedback : MonoBehaviour
 {
-    public const float EffectLifetimeSeconds = 0.46f;
+    public const float EffectLifetimeSeconds = 0.72f;
     private const int ShockwaveSegments = 36;
     private const float GlobalImpulseCooldown = 0.075f;
 
@@ -17,6 +17,8 @@ public class ExplosionImpactFeedback : MonoBehaviour
     private LineRenderer shockwave;
     private ParticleSystem sparks;
     private ParticleSystem smoke;
+    private ParticleSystem embers;
+    private ParticleSystem debris;
     private Light impactLight;
     private MaterialPropertyBlock propertyBlock;
     private float elapsed;
@@ -24,7 +26,7 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
     public bool IsPlaying { get; private set; }
     public Vector3 LastWorldPosition { get; private set; }
-    public int ParticleSystemCount => initialized ? 2 : 0;
+    public int ParticleSystemCount => initialized ? 4 : 0;
     public bool HasShockwave => shockwave != null;
     public bool HasImpactLight => impactLight != null;
 
@@ -47,10 +49,16 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
         sparks.Clear(true);
         smoke.Clear(true);
+        embers.Clear(true);
+        debris.Clear(true);
         sparks.Play(true);
         smoke.Play(true);
+        embers.Play(true);
+        debris.Play(true);
         sparks.Emit(20);
-        smoke.Emit(10);
+        smoke.Emit(14);
+        embers.Emit(16);
+        debris.Emit(9);
 
         if (Time.unscaledTime >= nextGlobalImpulseTime)
         {
@@ -135,6 +143,8 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
         sparks = CreateParticleSystem("ImpactSparks", true);
         smoke = CreateParticleSystem("ImpactSmoke", false);
+        embers = CreateSecondaryParticleSystem("FireEmbers", true);
+        debris = CreateSecondaryParticleSystem("BlastDebris", false);
 
         GameObject lightObject = new GameObject("ImpactLight");
         lightObject.transform.SetParent(effectRoot, false);
@@ -155,22 +165,22 @@ public class ExplosionImpactFeedback : MonoBehaviour
         main.playOnAwake = false;
         main.loop = false;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
-        main.maxParticles = sparkSystem ? 32 : 20;
+        main.maxParticles = sparkSystem ? 36 : 28;
         main.startLifetime = sparkSystem
             ? new ParticleSystem.MinMaxCurve(0.22f, 0.48f)
-            : new ParticleSystem.MinMaxCurve(0.48f, 0.86f);
+            : new ParticleSystem.MinMaxCurve(0.62f, 1.16f);
         main.startSpeed = sparkSystem
             ? new ParticleSystem.MinMaxCurve(3.2f, 6.8f)
-            : new ParticleSystem.MinMaxCurve(0.45f, 1.25f);
+            : new ParticleSystem.MinMaxCurve(0.32f, 0.92f);
         main.startSize = sparkSystem
             ? new ParticleSystem.MinMaxCurve(0.045f, 0.12f)
-            : new ParticleSystem.MinMaxCurve(0.28f, 0.68f);
+            : new ParticleSystem.MinMaxCurve(0.34f, 0.86f);
         main.gravityModifier = sparkSystem ? 1.35f : -0.08f;
         main.startColor = sparkSystem
             ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.78f, 0.15f),
                 new Color(1f, 0.24f, 0.04f))
-            : new ParticleSystem.MinMaxGradient(new Color(0.55f, 0.18f, 0.05f, 0.72f),
-                new Color(0.13f, 0.11f, 0.1f, 0.5f));
+            : new ParticleSystem.MinMaxGradient(new Color(0.42f, 0.3f, 0.22f, 0.66f),
+                new Color(0.09f, 0.085f, 0.08f, 0.46f));
 
         ParticleSystem.ShapeModule shape = system.shape;
         shape.enabled = true;
@@ -198,6 +208,64 @@ public class ExplosionImpactFeedback : MonoBehaviour
         {
             renderer.lengthScale = 2.8f;
             renderer.velocityScale = 0.18f;
+        }
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return system;
+    }
+
+    private ParticleSystem CreateSecondaryParticleSystem(string objectName, bool emberSystem)
+    {
+        GameObject particleObject = new GameObject(objectName);
+        particleObject.transform.SetParent(effectRoot, false);
+        ParticleSystem system = particleObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = system.main;
+        main.playOnAwake = false;
+        main.loop = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = emberSystem ? 28 : 18;
+        main.startLifetime = emberSystem
+            ? new ParticleSystem.MinMaxCurve(0.52f, 1.05f)
+            : new ParticleSystem.MinMaxCurve(0.38f, 0.78f);
+        main.startSpeed = emberSystem
+            ? new ParticleSystem.MinMaxCurve(0.8f, 2.8f)
+            : new ParticleSystem.MinMaxCurve(1.7f, 4.4f);
+        main.startSize = emberSystem
+            ? new ParticleSystem.MinMaxCurve(0.025f, 0.075f)
+            : new ParticleSystem.MinMaxCurve(0.07f, 0.19f);
+        main.gravityModifier = emberSystem ? 0.42f : 2.35f;
+        main.startColor = emberSystem
+            ? new ParticleSystem.MinMaxGradient(new Color(1f, 0.82f, 0.18f),
+                new Color(1f, 0.16f, 0.015f))
+            : new ParticleSystem.MinMaxGradient(new Color(0.3f, 0.16f, 0.075f, 0.94f),
+                new Color(0.075f, 0.065f, 0.055f, 0.78f));
+
+        ParticleSystem.ShapeModule shape = system.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = emberSystem ? 0.24f : 0.32f;
+
+        ParticleSystem.ColorOverLifetimeModule color = system.colorOverLifetime;
+        color.enabled = true;
+        Gradient gradient = new Gradient();
+        gradient.SetKeys(
+            new[]
+            {
+                new GradientColorKey(emberSystem ? new Color(1f, 0.9f, 0.32f) : new Color(0.28f, 0.14f, 0.06f), 0f),
+                new GradientColorKey(emberSystem ? new Color(1f, 0.12f, 0.01f) : new Color(0.055f, 0.05f, 0.045f), 1f)
+            },
+            new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+        color.color = gradient;
+
+        ParticleSystemRenderer renderer = particleObject.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = emberSystem ? additiveMaterial : smokeMaterial;
+        renderer.renderMode = emberSystem
+            ? ParticleSystemRenderMode.Stretch
+            : ParticleSystemRenderMode.Billboard;
+        if (emberSystem)
+        {
+            renderer.lengthScale = 1.7f;
+            renderer.velocityScale = 0.11f;
         }
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         renderer.receiveShadows = false;
@@ -235,9 +303,7 @@ public class ExplosionImpactFeedback : MonoBehaviour
         }
         if (smokeMaterial == null)
         {
-            smokeMaterial = CreateMaterial(
-                "Legacy Shaders/Particles/Alpha Blended", "Particles/Standard Unlit", "Sprites/Default");
-            smokeMaterial.name = "Runtime Explosion Smoke";
+            smokeMaterial = VisualMaterialFactory.Smoke;
         }
         if (shockwaveMaterial == null)
         {

@@ -43,6 +43,7 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
     {
         GameObject gtemp = DequeueObject(objName.Replace("(Clone)", ""));
         gtemp.transform.position = position;
+        ModernVisualStyle.ApplyGroundInlay(gtemp);
 
         if (explosionTracker.HandleExplosionUpdate(objName, gtemp, out GameObject delobj))
         {
@@ -68,6 +69,7 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
             {
                 explosionsToAdd.Add(gobj);
                 gobj.GetComponent<Explosion_Base>().SetPosition(obj.transform.position);
+                ModernVisualStyle.ApplyGroundInlay(gobj);
             }
 
             explosionsToRemove.Add(obj);
@@ -181,6 +183,7 @@ public class ExplosionManager_Online : ExplosionManager
                 GameObject gobj = DequeueObject(objName);
                 Explosion_Base cExplosion = gobj.GetComponent<Explosion_Base>();
                 cExplosion.SetPosition(position);
+                ModernVisualStyle.ApplyGroundInlay(gobj);
                 objectsToAdd.Add(gobj);
             }
             else
@@ -192,6 +195,7 @@ public class ExplosionManager_Online : ExplosionManager
                     GameObject gobj = DequeueObject(objName);
                     Explosion_Base cExplosion = gobj.GetComponent<Explosion_Base>();
                     cExplosion.SetPosition(position);
+                    ModernVisualStyle.ApplyGroundInlay(gobj);
                     objectsToAdd.Add(gobj);
                 }
                 else

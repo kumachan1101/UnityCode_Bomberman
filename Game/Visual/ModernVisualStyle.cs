@@ -1,0 +1,988 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+public enum ModernBlockKind
+{
+    Ground,
+    Fixed,
+    Destructible
+}
+
+public static class ModernVisualStyle
+{
+    private static Mesh beveledCubeMesh;
+    private static Mesh crateTrimMesh;
+    private static Material crateTrimMaterial;
+    private static int configuredSceneHandle = int.MinValue;
+
+    public static void ApplyBlock(GameObject target, ModernBlockKind kind)
+    {
+        if (target == null) return;
+
+        ConfigureSceneLighting();
+        MeshRenderer renderer = target.GetComponentInChildren<MeshRenderer>();
+        MeshFilter meshFilter = target.GetComponentInChildren<MeshFilter>();
+        if (renderer == null || meshFilter == null) return;
+
+        renderer.shadowCastingMode = ShadowCastingMode.On;
+        renderer.receiveShadows = true;
+        renderer.lightProbeUsage = LightProbeUsage.BlendProbes;
+
+        if (kind != ModernBlockKind.Ground)
+        {
+            meshFilter.sharedMesh = GetBeveledCubeMesh();
+        }
+
+        MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(properties);
+        float variation = DeterministicVariation(target.transform.position);
+        Color tint;
+        float smoothness;
+        if (kind == ModernBlockKind.Ground)
+        {
+            tint = Color.Lerp(new Color(0.82f, 0.92f, 0.78f),
+                new Color(0.96f, 1f, 0.91f), variation);
+            smoothness = 0.12f;
+        }
+        else if (kind == ModernBlockKind.Fixed)
+        {
+            tint = Color.Lerp(new Color(0.74f, 0.78f, 0.82f),
+                new Color(0.96f, 0.91f, 0.82f), variation);
+            smoothness = 0.2f;
+        }
+        else
+        {
+            tint = Color.Lerp(new Color(0.8f, 0.62f, 0.4f),
+                new Color(1f, 0.86f, 0.62f), variation);
+            smoothness = 0.16f;
+        }
+
+        properties.SetColor("_Color", tint);
+        properties.SetFloat("_Glossiness", smoothness);
+        properties.SetFloat("_Metallic", kind == ModernBlockKind.Fixed ? 0.04f : 0f);
+        renderer.SetPropertyBlock(properties);
+
+        if (kind == ModernBlockKind.Destructible)
+        {
+            EnsureCrateTrim(target.transform);
+        }
+    }
+
+    public static ModernBombVisual ApplyBomb(GameObject target)
+    {
+        if (target == null) return null;
+        ConfigureSceneLighting();
+        ModernBombVisual visual = target.GetComponent<ModernBombVisual>();
+        if (visual == null) visual = target.AddComponent<ModernBombVisual>();
+        visual.RefreshNow();
+        return visual;
+    }
+
+    public static ModernCharacterVisual ApplyPlayer(GameObject target)
+    {
+        if (target == null) return null;
+        ConfigureSceneLighting();
+        ModernCharacterVisual visual = target.GetComponent<ModernCharacterVisual>();
+        if (visual == null) visual = target.AddComponent<ModernCharacterVisual>();
+        visual.EnsureInitialized();
+        return visual;
+    }
+
+    public static ModernExplosionBody ApplyExplosion(GameObject target)
+    {
+        if (target == null) return null;
+        ConfigureSceneLighting();
+        ModernExplosionBody visual = target.GetComponent<ModernExplosionBody>();
+        if (visual == null) visual = target.AddComponent<ModernExplosionBody>();
+        visual.Play();
+        return visual;
+    }
+
+    public static ModernGroundInlayVisual ApplyGroundInlay(GameObject target)
+    {
+        if (target == null) return null;
+        ModernGroundInlayVisual visual = target.GetComponent<ModernGroundInlayVisual>();
+        if (visual == null) visual = target.AddComponent<ModernGroundInlayVisual>();
+        visual.Show();
+        return visual;
+    }
+
+    private static void ConfigureSceneLighting()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (configuredSceneHandle == scene.handle) return;
+        configuredSceneHandle = scene.handle;
+
+        RenderSettings.ambientMode = AmbientMode.Trilight;
+        RenderSettings.ambientSkyColor = new Color(0.42f, 0.5f, 0.61f);
+        RenderSettings.ambientEquatorColor = new Color(0.31f, 0.34f, 0.35f);
+        RenderSettings.ambientGroundColor = new Color(0.13f, 0.11f, 0.09f);
+        RenderSettings.ambientIntensity = 0.92f;
+        RenderSettings.reflectionIntensity = 0.65f;
+
+        QualitySettings.shadows = ShadowQuality.All;
+        QualitySettings.shadowProjection = ShadowProjection.StableFit;
+        QualitySettings.shadowDistance = 45f;
+        QualitySettings.shadowResolution = ShadowResolution.High;
+        QualitySettings.antiAliasing = Application.isMobilePlatform ? 2 : 4;
+
+        Light[] lights = Object.FindObjectsOfType<Light>();
+        foreach (Light light in lights)
+        {
+            if (light == null || light.type != LightType.Directional) continue;
+            light.color = new Color(1f, 0.91f, 0.78f);
+            light.intensity = 1.08f;
+            light.shadows = LightShadows.Soft;
+            light.shadowStrength = 0.72f;
+            light.shadowBias = 0.045f;
+            light.shadowNormalBias = 0.34f;
+            light.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+        }
+    }
+
+    private static void EnsureCrateTrim(Transform target)
+    {
+        if (target.Find("ModernCrateTrim") != null) return;
+
+        GameObject trim = new GameObject("ModernCrateTrim");
+        trim.transform.SetParent(target, false);
+        MeshFilter filter = trim.AddComponent<MeshFilter>();
+        MeshRenderer renderer = trim.AddComponent<MeshRenderer>();
+        filter.sharedMesh = GetCrateTrimMesh();
+        renderer.sharedMaterial = GetCrateTrimMaterial();
+        renderer.shadowCastingMode = ShadowCastingMode.On;
+        renderer.receiveShadows = true;
+    }
+
+    private static float DeterministicVariation(Vector3 position)
+    {
+        float value = Mathf.Sin(position.x * 12.9898f + position.z * 78.233f) * 43758.5453f;
+        return Mathf.Abs(value - Mathf.Floor(value));
+    }
+
+    private static Mesh GetBeveledCubeMesh()
+    {
+        if (beveledCubeMesh != null) return beveledCubeMesh;
+        beveledCubeMesh = BuildBeveledCube(0.105f);
+        beveledCubeMesh.name = "Runtime Beveled Cube";
+        return beveledCubeMesh;
+    }
+
+    private static Mesh BuildBeveledCube(float bevel)
+    {
+        float half = 0.5f;
+        float inset = half - bevel;
+        List<Vector3> vertices = new List<Vector3>();
+        List<Vector3> normals = new List<Vector3>();
+        List<Vector2> uvs = new List<Vector2>();
+        List<int> triangles = new List<int>();
+
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(-inset, -inset, half), new Vector3(inset, -inset, half),
+            new Vector3(inset, inset, half), new Vector3(-inset, inset, half), Vector3.forward);
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(inset, -inset, -half), new Vector3(-inset, -inset, -half),
+            new Vector3(-inset, inset, -half), new Vector3(inset, inset, -half), Vector3.back);
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(half, -inset, inset), new Vector3(half, -inset, -inset),
+            new Vector3(half, inset, -inset), new Vector3(half, inset, inset), Vector3.right);
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(-half, -inset, -inset), new Vector3(-half, -inset, inset),
+            new Vector3(-half, inset, inset), new Vector3(-half, inset, -inset), Vector3.left);
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(-inset, half, inset), new Vector3(inset, half, inset),
+            new Vector3(inset, half, -inset), new Vector3(-inset, half, -inset), Vector3.up);
+        AddQuad(vertices, normals, uvs, triangles,
+            new Vector3(-inset, -half, -inset), new Vector3(inset, -half, -inset),
+            new Vector3(inset, -half, inset), new Vector3(-inset, -half, inset), Vector3.down);
+
+        int[] signs = { -1, 1 };
+        foreach (int sx in signs)
+        {
+            foreach (int sy in signs)
+            {
+                Vector3 normal = new Vector3(sx, sy, 0f).normalized;
+                AddQuadAuto(vertices, normals, uvs, triangles,
+                    new Vector3(sx * half, sy * inset, -inset),
+                    new Vector3(sx * half, sy * inset, inset),
+                    new Vector3(sx * inset, sy * half, inset),
+                    new Vector3(sx * inset, sy * half, -inset), normal);
+            }
+        }
+        foreach (int sx in signs)
+        {
+            foreach (int sz in signs)
+            {
+                Vector3 normal = new Vector3(sx, 0f, sz).normalized;
+                AddQuadAuto(vertices, normals, uvs, triangles,
+                    new Vector3(sx * half, -inset, sz * inset),
+                    new Vector3(sx * half, inset, sz * inset),
+                    new Vector3(sx * inset, inset, sz * half),
+                    new Vector3(sx * inset, -inset, sz * half), normal);
+            }
+        }
+        foreach (int sy in signs)
+        {
+            foreach (int sz in signs)
+            {
+                Vector3 normal = new Vector3(0f, sy, sz).normalized;
+                AddQuadAuto(vertices, normals, uvs, triangles,
+                    new Vector3(-inset, sy * half, sz * inset),
+                    new Vector3(inset, sy * half, sz * inset),
+                    new Vector3(inset, sy * inset, sz * half),
+                    new Vector3(-inset, sy * inset, sz * half), normal);
+            }
+        }
+        foreach (int sx in signs)
+        {
+            foreach (int sy in signs)
+            {
+                foreach (int sz in signs)
+                {
+                    Vector3 normal = new Vector3(sx, sy, sz).normalized;
+                    AddTriangleAuto(vertices, normals, uvs, triangles,
+                        new Vector3(sx * half, sy * inset, sz * inset),
+                        new Vector3(sx * inset, sy * half, sz * inset),
+                        new Vector3(sx * inset, sy * inset, sz * half), normal);
+                }
+            }
+        }
+
+        Mesh mesh = new Mesh();
+        mesh.SetVertices(vertices);
+        mesh.SetNormals(normals);
+        mesh.SetUVs(0, uvs);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateBounds();
+        mesh.RecalculateTangents();
+        return mesh;
+    }
+
+    private static void AddQuad(List<Vector3> vertices, List<Vector3> normals,
+        List<Vector2> uvs, List<int> triangles, Vector3 a, Vector3 b, Vector3 c,
+        Vector3 d, Vector3 normal)
+    {
+        int start = vertices.Count;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        vertices.Add(d);
+        for (int i = 0; i < 4; i++) normals.Add(normal);
+        uvs.Add(new Vector2(0f, 0f));
+        uvs.Add(new Vector2(1f, 0f));
+        uvs.Add(new Vector2(1f, 1f));
+        uvs.Add(new Vector2(0f, 1f));
+        triangles.Add(start);
+        triangles.Add(start + 1);
+        triangles.Add(start + 2);
+        triangles.Add(start);
+        triangles.Add(start + 2);
+        triangles.Add(start + 3);
+    }
+
+    private static void AddQuadAuto(List<Vector3> vertices, List<Vector3> normals,
+        List<Vector2> uvs, List<int> triangles, Vector3 a, Vector3 b, Vector3 c,
+        Vector3 d, Vector3 normal)
+    {
+        if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f)
+        {
+            Vector3 swap = b;
+            b = d;
+            d = swap;
+        }
+        AddQuad(vertices, normals, uvs, triangles, a, b, c, d, normal);
+    }
+
+    private static void AddTriangleAuto(List<Vector3> vertices, List<Vector3> normals,
+        List<Vector2> uvs, List<int> triangles, Vector3 a, Vector3 b, Vector3 c,
+        Vector3 normal)
+    {
+        if (Vector3.Dot(Vector3.Cross(b - a, c - a), normal) < 0f)
+        {
+            Vector3 swap = b;
+            b = c;
+            c = swap;
+        }
+        int start = vertices.Count;
+        vertices.Add(a);
+        vertices.Add(b);
+        vertices.Add(c);
+        normals.Add(normal);
+        normals.Add(normal);
+        normals.Add(normal);
+        uvs.Add(new Vector2(0f, 0f));
+        uvs.Add(new Vector2(1f, 0f));
+        uvs.Add(new Vector2(0.5f, 1f));
+        triangles.Add(start);
+        triangles.Add(start + 1);
+        triangles.Add(start + 2);
+    }
+
+    private static Mesh GetCrateTrimMesh()
+    {
+        if (crateTrimMesh != null) return crateTrimMesh;
+
+        CombineInstance[] parts = new CombineInstance[6];
+        Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        parts[0] = BoxPart(cube, new Vector3(0f, 0.525f, 0.42f), new Vector3(0.92f, 0.055f, 0.075f), 0f);
+        parts[1] = BoxPart(cube, new Vector3(0f, 0.525f, -0.42f), new Vector3(0.92f, 0.055f, 0.075f), 0f);
+        parts[2] = BoxPart(cube, new Vector3(0.42f, 0.525f, 0f), new Vector3(0.075f, 0.055f, 0.92f), 0f);
+        parts[3] = BoxPart(cube, new Vector3(-0.42f, 0.525f, 0f), new Vector3(0.075f, 0.055f, 0.92f), 0f);
+        parts[4] = BoxPart(cube, new Vector3(0f, 0.54f, 0f), new Vector3(0.075f, 0.065f, 1.02f), 45f);
+        parts[5] = BoxPart(cube, new Vector3(0f, 0.54f, 0f), new Vector3(0.075f, 0.065f, 1.02f), -45f);
+
+        crateTrimMesh = new Mesh();
+        crateTrimMesh.name = "Runtime Crate Trim";
+        crateTrimMesh.CombineMeshes(parts, true, true, false);
+        crateTrimMesh.RecalculateBounds();
+        return crateTrimMesh;
+    }
+
+    private static CombineInstance BoxPart(Mesh cube, Vector3 position, Vector3 scale, float yRotation)
+    {
+        CombineInstance part = new CombineInstance();
+        part.mesh = cube;
+        part.transform = Matrix4x4.TRS(position, Quaternion.Euler(0f, yRotation, 0f), scale);
+        return part;
+    }
+
+    private static Material GetCrateTrimMaterial()
+    {
+        if (crateTrimMaterial != null) return crateTrimMaterial;
+        crateTrimMaterial = VisualMaterialFactory.CreateStandard(
+            "Runtime Crate Reinforcement", new Color(0.24f, 0.105f, 0.035f), 0.02f, 0.18f);
+        return crateTrimMaterial;
+    }
+}
+
+public static class VisualMaterialFactory
+{
+    private static Material additiveMaterial;
+    private static Material smokeMaterial;
+    private static Material contactShadowMaterial;
+    private static Texture2D softSmokeTexture;
+
+    public static Material Additive
+    {
+        get
+        {
+            if (additiveMaterial == null)
+            {
+                additiveMaterial = CreateWithFallback("Legacy Shaders/Particles/Additive",
+                    "Particles/Standard Unlit", "Sprites/Default");
+                additiveMaterial.name = "Runtime Modern Fire";
+            }
+            return additiveMaterial;
+        }
+    }
+
+    public static Material Smoke
+    {
+        get
+        {
+            if (smokeMaterial == null)
+            {
+                smokeMaterial = CreateWithFallback("Legacy Shaders/Particles/Alpha Blended",
+                    "Particles/Standard Unlit", "Sprites/Default");
+                smokeMaterial.name = "Runtime Modern Smoke";
+                if (smokeMaterial.HasProperty("_MainTex"))
+                    smokeMaterial.SetTexture("_MainTex", GetSoftSmokeTexture());
+            }
+            return smokeMaterial;
+        }
+    }
+
+    public static Material ContactShadow
+    {
+        get
+        {
+            if (contactShadowMaterial == null)
+            {
+                contactShadowMaterial = CreateWithFallback("Unlit/Transparent", "Sprites/Default");
+                contactShadowMaterial.name = "Runtime Contact Shadow";
+                contactShadowMaterial.color = new Color(0.02f, 0.025f, 0.03f, 0.28f);
+            }
+            return contactShadowMaterial;
+        }
+    }
+
+    public static Material CreateStandard(string name, Color color, float metallic, float smoothness)
+    {
+        Shader shader = Shader.Find("Standard");
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Diffuse");
+        Material material = new Material(shader);
+        material.name = name;
+        material.color = color;
+        if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic);
+        if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", smoothness);
+        return material;
+    }
+
+    public static void SetParticleColor(MaterialPropertyBlock properties, Color color)
+    {
+        properties.SetColor("_Color", color);
+        properties.SetColor("_TintColor", color);
+    }
+
+    private static Texture2D GetSoftSmokeTexture()
+    {
+        if (softSmokeTexture != null) return softSmokeTexture;
+        const int size = 64;
+        softSmokeTexture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        softSmokeTexture.name = "Runtime Soft Smoke";
+        softSmokeTexture.wrapMode = TextureWrapMode.Clamp;
+        softSmokeTexture.filterMode = FilterMode.Bilinear;
+        Color[] pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float nx = (x + 0.5f) / size * 2f - 1f;
+                float ny = (y + 0.5f) / size * 2f - 1f;
+                float radius = Mathf.Sqrt(nx * nx + ny * ny);
+                float edge = 1f - Mathf.SmoothStep(0.18f, 1f, radius);
+                float cloud = Mathf.PerlinNoise(x * 0.105f + 1.7f, y * 0.105f + 3.1f);
+                float alpha = Mathf.Clamp01(edge * Mathf.Lerp(0.58f, 1f, cloud));
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+        }
+        softSmokeTexture.SetPixels(pixels);
+        softSmokeTexture.Apply(false, true);
+        return softSmokeTexture;
+    }
+
+    private static Material CreateWithFallback(params string[] shaderNames)
+    {
+        foreach (string shaderName in shaderNames)
+        {
+            Shader shader = Shader.Find(shaderName);
+            if (shader != null) return new Material(shader);
+        }
+        return CreateStandard("Runtime Fallback", Color.white, 0f, 0f);
+    }
+}
+
+public sealed class ModernBombVisual : MonoBehaviour
+{
+    private static Material shellMaterial;
+    private static Material collarMaterial;
+    private static Material fuseMaterial;
+
+    private Transform visualRoot;
+    private Transform ember;
+    private Light fuseLight;
+    private ParticleSystem fuseSmoke;
+    private Renderer shellRenderer;
+    private bool initialized;
+
+    public bool HasFuseLight => fuseLight != null;
+    public bool HasFuseSmoke => fuseSmoke != null;
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
+
+    private IEnumerator Start()
+    {
+        yield return null;
+        RefreshNow();
+    }
+
+    private void Update()
+    {
+        if (!initialized) return;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
+        ember.localScale = Vector3.one * Mathf.Lerp(0.075f, 0.115f, pulse);
+        fuseLight.intensity = Mathf.Lerp(0.65f, 1.8f, pulse);
+        fuseLight.range = Mathf.Lerp(1.1f, 1.65f, pulse);
+    }
+
+    private void OnEnable()
+    {
+        if (fuseSmoke != null) fuseSmoke.Play(true);
+    }
+
+    private void OnDisable()
+    {
+        if (fuseSmoke != null) fuseSmoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+    }
+
+    public void RefreshNow()
+    {
+        EnsureInitialized();
+        if (shellRenderer != null) shellRenderer.sharedMaterial = GetShellMaterial();
+        if (fuseSmoke != null && isActiveAndEnabled && !fuseSmoke.isPlaying) fuseSmoke.Play(true);
+    }
+
+    private void EnsureInitialized()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        shellRenderer = GetComponent<MeshRenderer>();
+        if (shellRenderer == null) shellRenderer = GetComponentInChildren<MeshRenderer>();
+        if (shellRenderer != null)
+        {
+            shellRenderer.sharedMaterial = GetShellMaterial();
+            shellRenderer.shadowCastingMode = ShadowCastingMode.On;
+            shellRenderer.receiveShadows = true;
+        }
+
+        Transform legacyFuse = transform.Find("Cylinder");
+        if (legacyFuse != null)
+        {
+            Renderer legacyRenderer = legacyFuse.GetComponent<Renderer>();
+            if (legacyRenderer != null) legacyRenderer.enabled = false;
+        }
+
+        GameObject root = new GameObject("ModernBombVisual");
+        root.transform.SetParent(transform, false);
+        visualRoot = root.transform;
+
+        CreatePrimitive("MetalCollar", PrimitiveType.Cylinder, new Vector3(0f, 0.48f, 0f),
+            new Vector3(0.24f, 0.055f, 0.24f), Quaternion.identity, GetCollarMaterial());
+        CreatePrimitive("Fuse", PrimitiveType.Cylinder, new Vector3(0.075f, 0.69f, 0f),
+            new Vector3(0.045f, 0.16f, 0.045f), Quaternion.Euler(0f, 0f, -18f), GetFuseMaterial());
+        GameObject emberObject = CreatePrimitive("FuseEmber", PrimitiveType.Sphere,
+            new Vector3(0.135f, 0.87f, 0f), Vector3.one * 0.095f,
+            Quaternion.identity, VisualMaterialFactory.Additive);
+        ember = emberObject.transform;
+
+        GameObject lightObject = new GameObject("FuseLight");
+        lightObject.transform.SetParent(ember, false);
+        fuseLight = lightObject.AddComponent<Light>();
+        fuseLight.type = LightType.Point;
+        fuseLight.color = new Color(1f, 0.28f, 0.035f);
+        fuseLight.shadows = LightShadows.None;
+        fuseLight.renderMode = LightRenderMode.ForcePixel;
+
+        GameObject smokeObject = new GameObject("FuseSmoke");
+        smokeObject.transform.SetParent(ember, false);
+        fuseSmoke = smokeObject.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = fuseSmoke.main;
+        main.playOnAwake = true;
+        main.loop = true;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 18;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.38f, 0.72f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.08f, 0.2f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.11f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.32f, 0.3f, 0.28f, 0.52f), new Color(0.09f, 0.085f, 0.08f, 0.18f));
+        main.gravityModifier = -0.04f;
+
+        ParticleSystem.EmissionModule emission = fuseSmoke.emission;
+        emission.rateOverTime = 5f;
+        ParticleSystem.ShapeModule shape = fuseSmoke.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 9f;
+        shape.radius = 0.015f;
+        ParticleSystemRenderer smokeRenderer = smokeObject.GetComponent<ParticleSystemRenderer>();
+        smokeRenderer.sharedMaterial = VisualMaterialFactory.Smoke;
+        smokeRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        smokeRenderer.receiveShadows = false;
+    }
+
+    private GameObject CreatePrimitive(string objectName, PrimitiveType primitiveType,
+        Vector3 position, Vector3 scale, Quaternion rotation, Material material)
+    {
+        GameObject created = GameObject.CreatePrimitive(primitiveType);
+        created.name = objectName;
+        created.transform.SetParent(visualRoot, false);
+        created.transform.localPosition = position;
+        created.transform.localRotation = rotation;
+        created.transform.localScale = scale;
+        Collider collider = created.GetComponent<Collider>();
+        if (collider != null) collider.enabled = false;
+        Renderer renderer = created.GetComponent<Renderer>();
+        renderer.sharedMaterial = material;
+        renderer.shadowCastingMode = primitiveType == PrimitiveType.Sphere
+            ? ShadowCastingMode.Off : ShadowCastingMode.On;
+        renderer.receiveShadows = primitiveType != PrimitiveType.Sphere;
+        return created;
+    }
+
+    private static Material GetShellMaterial()
+    {
+        if (shellMaterial == null)
+        {
+            shellMaterial = VisualMaterialFactory.CreateStandard("Runtime Bomb Shell",
+                new Color(0.035f, 0.045f, 0.055f), 0.82f, 0.62f);
+        }
+        return shellMaterial;
+    }
+
+    private static Material GetCollarMaterial()
+    {
+        if (collarMaterial == null)
+        {
+            collarMaterial = VisualMaterialFactory.CreateStandard("Runtime Bomb Collar",
+                new Color(0.2f, 0.22f, 0.23f), 0.9f, 0.72f);
+        }
+        return collarMaterial;
+    }
+
+    private static Material GetFuseMaterial()
+    {
+        if (fuseMaterial == null)
+        {
+            fuseMaterial = VisualMaterialFactory.CreateStandard("Runtime Bomb Fuse",
+                new Color(0.16f, 0.075f, 0.025f), 0f, 0.08f);
+        }
+        return fuseMaterial;
+    }
+}
+
+public sealed class ModernCharacterVisual : MonoBehaviour
+{
+    private static readonly Dictionary<int, Material> materialCache = new Dictionary<int, Material>();
+    private Transform contactShadow;
+    private bool initialized;
+
+    public bool HasContactShadow => contactShadow != null;
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
+
+    private IEnumerator Start()
+    {
+        yield return null;
+        RefreshNow();
+    }
+
+    public void EnsureInitialized()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        GameObject shadowObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        shadowObject.name = "ModernContactShadow";
+        shadowObject.transform.SetParent(transform, false);
+        shadowObject.transform.localPosition = new Vector3(0f, 0.018f, 0f);
+        shadowObject.transform.localScale = new Vector3(0.43f, 0.006f, 0.31f);
+        Collider collider = shadowObject.GetComponent<Collider>();
+        if (collider != null) collider.enabled = false;
+        MeshRenderer shadowRenderer = shadowObject.GetComponent<MeshRenderer>();
+        shadowRenderer.sharedMaterial = VisualMaterialFactory.ContactShadow;
+        shadowRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        shadowRenderer.receiveShadows = false;
+        contactShadow = shadowObject.transform;
+    }
+
+    public void RefreshNow()
+    {
+        EnsureInitialized();
+        Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+        foreach (Renderer renderer in renderers)
+        {
+            if (renderer == null || renderer.transform == contactShadow ||
+                renderer is ParticleSystemRenderer || !IsCharacterMesh(renderer.transform)) continue;
+
+            Material[] source = renderer.sharedMaterials;
+            Material[] modern = new Material[source.Length];
+            for (int i = 0; i < source.Length; i++)
+            {
+                modern[i] = GetModernCharacterMaterial(source[i]);
+            }
+            renderer.sharedMaterials = modern;
+            renderer.shadowCastingMode = ShadowCastingMode.On;
+            renderer.receiveShadows = true;
+        }
+    }
+
+    private bool IsCharacterMesh(Transform candidate)
+    {
+        Transform current = candidate;
+        while (current != null && current != transform)
+        {
+            if (current.name == "Mesh") return true;
+            current = current.parent;
+        }
+        return false;
+    }
+
+    private static Material GetModernCharacterMaterial(Material source)
+    {
+        if (source == null)
+        {
+            return VisualMaterialFactory.CreateStandard("Runtime Character Fallback",
+                new Color(0.75f, 0.75f, 0.75f), 0.02f, 0.28f);
+        }
+
+        int key = source.GetInstanceID();
+        Material cached;
+        if (materialCache.TryGetValue(key, out cached) && cached != null) return cached;
+
+        Color color = source.HasProperty("_Color") ? source.color : Color.white;
+        cached = VisualMaterialFactory.CreateStandard("Modern " + source.name,
+            color, 0.025f, 0.29f);
+        if (source.HasProperty("_MainTex") && cached.HasProperty("_MainTex"))
+        {
+            cached.mainTexture = source.mainTexture;
+            cached.mainTextureScale = source.mainTextureScale;
+            cached.mainTextureOffset = source.mainTextureOffset;
+        }
+        if (source.HasProperty("_BumpMap") && cached.HasProperty("_BumpMap"))
+        {
+            cached.SetTexture("_BumpMap", source.GetTexture("_BumpMap"));
+            cached.EnableKeyword("_NORMALMAP");
+        }
+        materialCache[key] = cached;
+        return cached;
+    }
+}
+
+public sealed class ModernExplosionBody : MonoBehaviour
+{
+    public const float VisibleLifetimeSeconds = 0.9f;
+
+    private Transform fireShell;
+    private Transform hotCore;
+    private MeshRenderer fireRenderer;
+    private MeshRenderer hotRenderer;
+    private Renderer sourceRenderer;
+    private MaterialPropertyBlock fireProperties;
+    private MaterialPropertyBlock hotProperties;
+    private float elapsed;
+    private bool initialized;
+
+    public bool IsPlaying { get; private set; }
+    public bool ReplacedLegacyRenderer => sourceRenderer == null || !sourceRenderer.enabled;
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
+
+    private void Update()
+    {
+        KeepLegacyRendererHidden();
+        Advance(Time.unscaledDeltaTime);
+    }
+
+    private void OnDisable()
+    {
+        IsPlaying = false;
+        if (fireRenderer != null) fireRenderer.enabled = false;
+        if (hotRenderer != null) hotRenderer.enabled = false;
+    }
+
+    public void Play()
+    {
+        EnsureInitialized();
+        ModernGroundInlayVisual inlay = GetComponent<ModernGroundInlayVisual>();
+        if (inlay != null) inlay.Hide();
+        KeepLegacyRendererHidden();
+        elapsed = 0f;
+        IsPlaying = true;
+        fireRenderer.enabled = true;
+        hotRenderer.enabled = true;
+        fireShell.localScale = new Vector3(0.34f, 0.18f, 0.34f);
+        hotCore.localScale = Vector3.one * 0.18f;
+    }
+
+    public void Advance(float deltaTime)
+    {
+        if (!IsPlaying) return;
+        elapsed += Mathf.Max(0f, deltaTime);
+        float normalized = Mathf.Clamp01(elapsed / VisibleLifetimeSeconds);
+        float attack = Mathf.Clamp01(normalized / 0.16f);
+        float fade = 1f - Mathf.SmoothStep(0.42f, 1f, normalized);
+        float flicker = 0.88f + Mathf.Sin(elapsed * 41f) * 0.08f;
+
+        fireShell.localScale = new Vector3(
+            Mathf.Lerp(0.34f, 0.9f, attack) * flicker,
+            Mathf.Lerp(0.18f, 0.72f, attack) * (0.9f + normalized * 0.25f),
+            Mathf.Lerp(0.34f, 0.9f, attack) * flicker);
+        hotCore.localScale = Vector3.one * Mathf.Lerp(0.18f, 0.54f, attack) * fade;
+
+        VisualMaterialFactory.SetParticleColor(fireProperties,
+            new Color(1f, Mathf.Lerp(0.34f, 0.08f, normalized), 0.015f, fade * 0.82f));
+        VisualMaterialFactory.SetParticleColor(hotProperties,
+            new Color(1f, 0.88f, 0.32f, fade));
+        fireRenderer.SetPropertyBlock(fireProperties);
+        hotRenderer.SetPropertyBlock(hotProperties);
+
+        if (normalized < 1f) return;
+        IsPlaying = false;
+        fireRenderer.enabled = false;
+        hotRenderer.enabled = false;
+    }
+
+    private void EnsureInitialized()
+    {
+        if (initialized) return;
+        initialized = true;
+        fireProperties = new MaterialPropertyBlock();
+        hotProperties = new MaterialPropertyBlock();
+
+        sourceRenderer = GetComponent<Renderer>();
+        KeepLegacyRendererHidden();
+
+        GameObject root = new GameObject("ModernExplosionBody");
+        root.transform.SetParent(transform, false);
+        root.transform.localPosition = new Vector3(0f, 0.14f, 0f);
+
+        GameObject fireObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        fireObject.name = "FireShell";
+        fireObject.transform.SetParent(root.transform, false);
+        DisableCollider(fireObject);
+        fireShell = fireObject.transform;
+        fireRenderer = fireObject.GetComponent<MeshRenderer>();
+        fireRenderer.sharedMaterial = VisualMaterialFactory.Additive;
+        fireRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        fireRenderer.receiveShadows = false;
+
+        GameObject hotObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        hotObject.name = "HotCore";
+        hotObject.transform.SetParent(root.transform, false);
+        hotObject.transform.localPosition = Vector3.up * 0.06f;
+        DisableCollider(hotObject);
+        hotCore = hotObject.transform;
+        hotRenderer = hotObject.GetComponent<MeshRenderer>();
+        hotRenderer.sharedMaterial = VisualMaterialFactory.Additive;
+        hotRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        hotRenderer.receiveShadows = false;
+    }
+
+    private static void DisableCollider(GameObject target)
+    {
+        Collider collider = target.GetComponent<Collider>();
+        if (collider != null) collider.enabled = false;
+    }
+
+    private void KeepLegacyRendererHidden()
+    {
+        if (sourceRenderer == null) return;
+        sourceRenderer.enabled = false;
+        sourceRenderer.forceRenderingOff = true;
+        sourceRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+    }
+}
+
+public sealed class ModernGroundInlayVisual : MonoBehaviour
+{
+    private static readonly Dictionary<string, Material> materialCache =
+        new Dictionary<string, Material>();
+
+    private Renderer sourceRenderer;
+    private MeshRenderer inlayRenderer;
+    private MaterialPropertyBlock propertyBlock;
+    private Color baseColor;
+    private Color displayColor;
+    private float phase;
+    private bool initialized;
+
+    public bool IsVisible => inlayRenderer != null && inlayRenderer.enabled;
+
+    private void Update()
+    {
+        if (!IsVisible) return;
+        KeepSourceRendererHidden();
+        float pulse = 0.9f + Mathf.Sin(Time.unscaledTime * 2.4f + phase) * 0.1f;
+        Color color = baseColor;
+        color = displayColor;
+        color.a = 0.24f * pulse;
+        propertyBlock.SetColor("_Color", color);
+        propertyBlock.SetColor("_EmissionColor", displayColor * Mathf.Lerp(0.06f, 0.1f, pulse));
+        inlayRenderer.SetPropertyBlock(propertyBlock);
+    }
+
+    private void OnDisable()
+    {
+        if (inlayRenderer != null) inlayRenderer.enabled = false;
+    }
+
+    public void Show()
+    {
+        EnsureInitialized();
+        KeepSourceRendererHidden();
+        Material sourceMaterial = sourceRenderer.sharedMaterial;
+        inlayRenderer.sharedMaterial = GetInlayMaterial(sourceMaterial);
+        baseColor = GetSourceColor(sourceMaterial);
+        displayColor = Color.Lerp(baseColor, new Color(0.15f, 0.18f, 0.17f, 1f), 0.22f);
+        inlayRenderer.enabled = true;
+        Update();
+    }
+
+    public void Hide()
+    {
+        if (inlayRenderer != null) inlayRenderer.enabled = false;
+    }
+
+    private void EnsureInitialized()
+    {
+        if (initialized) return;
+        initialized = true;
+        propertyBlock = new MaterialPropertyBlock();
+        phase = Mathf.Abs(Mathf.Sin(transform.position.x * 4.7f + transform.position.z * 7.9f)) * 6f;
+
+        sourceRenderer = GetComponent<Renderer>();
+        GameObject inlayObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        inlayObject.name = "ModernGroundInlay";
+        inlayObject.transform.SetParent(transform, false);
+        inlayObject.transform.localPosition = new Vector3(0f, 0.47f, 0f);
+        inlayObject.transform.localScale = new Vector3(0.84f, 0.018f, 0.84f);
+        Collider collider = inlayObject.GetComponent<Collider>();
+        if (collider != null) collider.enabled = false;
+        inlayRenderer = inlayObject.GetComponent<MeshRenderer>();
+        inlayRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        inlayRenderer.receiveShadows = false;
+        inlayRenderer.enabled = false;
+    }
+
+    private void KeepSourceRendererHidden()
+    {
+        if (sourceRenderer == null) return;
+        sourceRenderer.enabled = false;
+        sourceRenderer.forceRenderingOff = true;
+        sourceRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+    }
+
+    private static Material GetInlayMaterial(Material source)
+    {
+        Color color = GetSourceColor(source);
+        string sourceName = source == null ? "Fallback" : source.name.Replace(" (Instance)", "");
+        string key = sourceName + color.ToString();
+        Material cached;
+        if (materialCache.TryGetValue(key, out cached) && cached != null) return cached;
+
+        cached = VisualMaterialFactory.CreateStandard("Modern Inlay " + sourceName,
+            new Color(color.r, color.g, color.b, 0.24f), 0.04f, 0.38f);
+        cached.SetOverrideTag("RenderType", "Transparent");
+        if (cached.HasProperty("_Mode")) cached.SetFloat("_Mode", 3f);
+        if (cached.HasProperty("_SrcBlend"))
+            cached.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+        if (cached.HasProperty("_DstBlend"))
+            cached.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+        if (cached.HasProperty("_ZWrite")) cached.SetInt("_ZWrite", 0);
+        cached.DisableKeyword("_ALPHATEST_ON");
+        cached.EnableKeyword("_ALPHABLEND_ON");
+        cached.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+        cached.renderQueue = (int)RenderQueue.Transparent;
+        if (cached.HasProperty("_EmissionColor"))
+        {
+            cached.EnableKeyword("_EMISSION");
+            cached.SetColor("_EmissionColor", color * 0.08f);
+        }
+        materialCache[key] = cached;
+        return cached;
+    }
+
+    private static Color GetSourceColor(Material source)
+    {
+        if (source != null && source.HasProperty("_Color"))
+        {
+            Color color = source.color;
+            color.a = 1f;
+            return color;
+        }
+        return new Color(0.14f, 0.72f, 1f, 1f);
+    }
+}

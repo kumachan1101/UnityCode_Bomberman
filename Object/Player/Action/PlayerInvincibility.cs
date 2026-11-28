@@ -135,6 +135,8 @@ public sealed class PlayerInvincibility : MonoBehaviour
         {
             if (rendererComponent == auraRenderer || rendererComponent == statusRenderer)
                 continue;
+            if (rendererComponent.transform.name == "ModernContactShadow")
+                continue;
             rendererStates.Add(new RendererState
             {
                 renderer = rendererComponent,
