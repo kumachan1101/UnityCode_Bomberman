@@ -135,7 +135,9 @@ public sealed class PlayerInvincibility : MonoBehaviour
         {
             if (rendererComponent == auraRenderer || rendererComponent == statusRenderer)
                 continue;
-            if (rendererComponent.transform.name == "ModernContactShadow")
+            if (rendererComponent.transform.name == "ModernContactShadow" ||
+                rendererComponent.transform.name == "ModernTeamMarker" ||
+                rendererComponent.transform.name == "ModernTeamAccent")
                 continue;
             rendererStates.Add(new RendererState
             {

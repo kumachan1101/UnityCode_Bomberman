@@ -77,6 +77,8 @@ public class Bom_Base : MonoBehaviour
     
     public void SetMaterialKind(string sParamMaterial){
         materialHandler.SetMaterialKind(sParamMaterial);
+        ModernBombVisual visual = GetComponent<ModernBombVisual>();
+        if (visual != null) visual.RefreshTeamColor(sParamMaterial);
     }
 
 

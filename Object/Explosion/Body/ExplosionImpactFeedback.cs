@@ -21,6 +21,7 @@ public class ExplosionImpactFeedback : MonoBehaviour
     private ParticleSystem debris;
     private Light impactLight;
     private MaterialPropertyBlock propertyBlock;
+    private Color teamColor = new Color(1f, 0.32f, 0.04f, 1f);
     private float elapsed;
     private bool initialized;
 
@@ -29,10 +30,12 @@ public class ExplosionImpactFeedback : MonoBehaviour
     public int ParticleSystemCount => initialized ? 4 : 0;
     public bool HasShockwave => shockwave != null;
     public bool HasImpactLight => impactLight != null;
+    public Color TeamColor => teamColor;
 
     public void Play(Vector3 worldPosition)
     {
         EnsureInitialized();
+        teamColor = ModernTeamIdentity.ResolveExplosion(gameObject, GetComponent<Renderer>());
         LastWorldPosition = worldPosition;
         elapsed = 0f;
         IsPlaying = true;
@@ -44,7 +47,10 @@ public class ExplosionImpactFeedback : MonoBehaviour
         impactLight.enabled = true;
         impactLight.intensity = 4.5f;
         impactLight.range = 3.4f;
-        SetCoreColor(new Color(1f, 0.82f, 0.28f, 1f));
+        impactLight.color = Color.Lerp(teamColor, Color.white, 0.12f);
+        Color initialCore = Color.Lerp(teamColor, Color.white, 0.48f);
+        initialCore.a = 1f;
+        SetCoreColor(initialCore);
         UpdateShockwave(0.28f, 0.92f);
 
         sparks.Clear(true);
@@ -80,8 +86,9 @@ public class ExplosionImpactFeedback : MonoBehaviour
         float fade = 1f - normalized;
         float coreScale = Mathf.Lerp(0.18f, 1.75f, Mathf.Sin(normalized * Mathf.PI * 0.5f));
         coreTransform.localScale = Vector3.one * coreScale;
-        SetCoreColor(new Color(1f, Mathf.Lerp(0.9f, 0.18f, normalized),
-            0.05f, fade * fade));
+        Color coreColor = Color.Lerp(teamColor, Color.white, Mathf.Lerp(0.52f, 0.08f, normalized));
+        coreColor.a = fade * fade;
+        SetCoreColor(coreColor);
 
         UpdateShockwave(Mathf.Lerp(0.28f, 2.45f, normalized), fade * 0.92f);
         impactLight.intensity = 4.5f * fade * fade;
@@ -286,7 +293,8 @@ public class ExplosionImpactFeedback : MonoBehaviour
             shockwave.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius,
                 0f, Mathf.Sin(angle) * radius));
         }
-        Color color = new Color(1f, 0.5f, 0.08f, alpha);
+        Color color = teamColor;
+        color.a = alpha;
         shockwave.startColor = color;
         shockwave.endColor = color;
         shockwave.widthMultiplier = Mathf.Lerp(0.18f, 0.035f,
