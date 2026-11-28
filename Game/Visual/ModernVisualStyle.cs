@@ -424,6 +424,7 @@ public static class ModernVisualStyle
 public static class VisualMaterialFactory
 {
     private static Material additiveMaterial;
+    private static Material teamColorMaterial;
     private static Material smokeMaterial;
     private static Material contactShadowMaterial;
     private static Texture2D softSmokeTexture;
@@ -439,6 +440,20 @@ public static class VisualMaterialFactory
                 additiveMaterial.name = "Runtime Modern Fire";
             }
             return additiveMaterial;
+        }
+    }
+
+    public static Material TeamColorTransparent
+    {
+        get
+        {
+            if (teamColorMaterial == null)
+            {
+                teamColorMaterial = CreateWithFallback("Unlit/Transparent", "Sprites/Default");
+                teamColorMaterial.name = "Runtime Readable Team Color";
+                teamColorMaterial.color = Color.white;
+            }
+            return teamColorMaterial;
         }
     }
 
@@ -760,11 +775,15 @@ public sealed class ModernCharacterVisual : MonoBehaviour
     private Transform teamAccent;
     private MeshRenderer teamAccentRenderer;
     private MaterialPropertyBlock teamAccentProperties;
+    private Transform teamBeacon;
+    private MeshRenderer teamBeaconRenderer;
+    private MaterialPropertyBlock teamBeaconProperties;
     private bool initialized;
 
     public bool HasContactShadow => contactShadow != null;
     public bool HasTeamMarker => teamMarker != null;
     public bool HasTeamAccent => teamAccent != null;
+    public bool HasTeamBeacon => teamBeacon != null;
     public Color TeamColor { get; private set; } = Color.white;
 
     private void Awake()
@@ -784,6 +803,7 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         initialized = true;
         teamMarkerProperties = new MaterialPropertyBlock();
         teamAccentProperties = new MaterialPropertyBlock();
+        teamBeaconProperties = new MaterialPropertyBlock();
 
         GameObject shadowObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         shadowObject.name = "ModernContactShadow";
@@ -823,6 +843,19 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         teamAccentRenderer.shadowCastingMode = ShadowCastingMode.Off;
         teamAccentRenderer.receiveShadows = false;
         teamAccent = accentObject.transform;
+
+        GameObject beaconObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        beaconObject.name = "ModernTeamBeacon";
+        beaconObject.transform.SetParent(transform, false);
+        beaconObject.transform.localPosition = new Vector3(0f, 1.58f, 0f);
+        beaconObject.transform.localScale = Vector3.one * 0.18f;
+        Collider beaconCollider = beaconObject.GetComponent<Collider>();
+        if (beaconCollider != null) beaconCollider.enabled = false;
+        teamBeaconRenderer = beaconObject.GetComponent<MeshRenderer>();
+        teamBeaconRenderer.sharedMaterial = VisualMaterialFactory.Additive;
+        teamBeaconRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        teamBeaconRenderer.receiveShadows = false;
+        teamBeacon = beaconObject.transform;
     }
 
     public void RefreshNow()
@@ -830,18 +863,23 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         EnsureInitialized();
         TeamColor = ModernTeamIdentity.ResolvePlayer(gameObject);
         Color markerColor = TeamColor;
-        markerColor.a = 0.72f;
+        markerColor.a = 0.94f;
         VisualMaterialFactory.SetParticleColor(teamMarkerProperties, markerColor);
         teamMarkerRenderer.SetPropertyBlock(teamMarkerProperties);
         Color accentColor = TeamColor;
-        accentColor.a = 0.34f;
+        accentColor.a = 0.62f;
         VisualMaterialFactory.SetParticleColor(teamAccentProperties, accentColor);
         teamAccentRenderer.SetPropertyBlock(teamAccentProperties);
+        Color beaconColor = Color.Lerp(TeamColor, Color.white, 0.08f);
+        beaconColor.a = 0.96f;
+        VisualMaterialFactory.SetParticleColor(teamBeaconProperties, beaconColor);
+        teamBeaconRenderer.SetPropertyBlock(teamBeaconProperties);
         Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
         foreach (Renderer renderer in renderers)
         {
             if (renderer == null || renderer.transform == contactShadow ||
                 renderer.transform == teamMarker || renderer.transform == teamAccent ||
+                renderer.transform == teamBeacon ||
                 renderer is ParticleSystemRenderer ||
                 !IsCharacterMesh(renderer.transform)) continue;
 
@@ -902,7 +940,7 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         if (identitySurface && cached.HasProperty("_EmissionColor"))
         {
             cached.EnableKeyword("_EMISSION");
-            cached.SetColor("_EmissionColor", teamColor * 0.08f);
+            cached.SetColor("_EmissionColor", teamColor * 0.22f);
         }
         materialCache[key] = cached;
         return cached;
@@ -949,6 +987,7 @@ public sealed class ModernExplosionBody : MonoBehaviour
     public void Play()
     {
         EnsureInitialized();
+        TeamColor = ModernTeamIdentity.ResolveExplosion(gameObject, sourceRenderer);
         ModernGroundInlayVisual inlay = GetComponent<ModernGroundInlayVisual>();
         if (inlay != null) inlay.Hide();
         KeepLegacyRendererHidden();
@@ -958,6 +997,8 @@ public sealed class ModernExplosionBody : MonoBehaviour
         hotRenderer.enabled = true;
         fireShell.localScale = new Vector3(0.34f, 0.18f, 0.34f);
         hotCore.localScale = Vector3.one * 0.18f;
+        if (Application.isPlaying)
+            ModernBlastAfterglow.Spawn(transform.position, TeamColor);
     }
 
     public void Advance(float deltaTime)
@@ -1039,6 +1080,110 @@ public sealed class ModernExplosionBody : MonoBehaviour
         sourceRenderer.enabled = false;
         sourceRenderer.forceRenderingOff = true;
         sourceRenderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+    }
+}
+
+public sealed class ModernBlastAfterglow : MonoBehaviour
+{
+    public const float LifetimeSeconds = 1.5f;
+
+    private Transform colorShell;
+    private Transform colorRing;
+    private MeshRenderer shellRenderer;
+    private MeshRenderer ringRenderer;
+    private MaterialPropertyBlock shellProperties;
+    private MaterialPropertyBlock ringProperties;
+    private float elapsed;
+
+    public Color TeamColor { get; private set; }
+    public bool IsVisible { get; private set; }
+
+    public static ModernBlastAfterglow Spawn(Vector3 worldPosition, Color teamColor)
+    {
+        GameObject afterglowObject = new GameObject("ModernBlastAfterglow");
+        afterglowObject.transform.position = worldPosition + Vector3.up * 0.04f;
+        ModernBlastAfterglow afterglow = afterglowObject.AddComponent<ModernBlastAfterglow>();
+        afterglow.Initialize(teamColor);
+        return afterglow;
+    }
+
+    public void Advance(float deltaTime)
+    {
+        if (!IsVisible) return;
+        elapsed += Mathf.Max(0f, deltaTime);
+        float normalized = Mathf.Clamp01(elapsed / LifetimeSeconds);
+        float expansion = Mathf.SmoothStep(0f, 1f, normalized);
+        float fade = 1f - Mathf.SmoothStep(0.7f, 1f, normalized);
+
+        colorShell.localScale = new Vector3(
+            Mathf.Lerp(0.38f, 1.02f, expansion),
+            Mathf.Lerp(0.22f, 0.46f, expansion),
+            Mathf.Lerp(0.38f, 1.02f, expansion));
+        colorRing.localScale = new Vector3(
+            Mathf.Lerp(0.42f, 1.24f, expansion),
+            0.012f,
+            Mathf.Lerp(0.42f, 1.24f, expansion));
+
+        Color shellColor = TeamColor;
+        shellColor.a = fade * 0.54f;
+        Color ringColor = Color.Lerp(TeamColor, Color.white, 0.08f);
+        ringColor.a = fade * 0.92f;
+        VisualMaterialFactory.SetParticleColor(shellProperties, shellColor);
+        VisualMaterialFactory.SetParticleColor(ringProperties, ringColor);
+        shellRenderer.SetPropertyBlock(shellProperties);
+        ringRenderer.SetPropertyBlock(ringProperties);
+
+        if (normalized < 1f) return;
+        IsVisible = false;
+        shellRenderer.enabled = false;
+        ringRenderer.enabled = false;
+        if (Application.isPlaying) Destroy(gameObject);
+    }
+
+    private void Update()
+    {
+        Advance(Time.unscaledDeltaTime);
+    }
+
+    private void Initialize(Color teamColor)
+    {
+        TeamColor = teamColor;
+        shellProperties = new MaterialPropertyBlock();
+        ringProperties = new MaterialPropertyBlock();
+
+        GameObject shellObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        shellObject.name = "ColorShell";
+        shellObject.transform.SetParent(transform, false);
+        shellObject.transform.localPosition = Vector3.up * 0.16f;
+        DisableCollider(shellObject);
+        colorShell = shellObject.transform;
+        shellRenderer = shellObject.GetComponent<MeshRenderer>();
+        ConfigureRenderer(shellRenderer);
+
+        GameObject ringObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        ringObject.name = "ColorRing";
+        ringObject.transform.SetParent(transform, false);
+        ringObject.transform.localPosition = Vector3.up * 0.025f;
+        DisableCollider(ringObject);
+        colorRing = ringObject.transform;
+        ringRenderer = ringObject.GetComponent<MeshRenderer>();
+        ConfigureRenderer(ringRenderer);
+
+        IsVisible = true;
+        Advance(0f);
+    }
+
+    private static void ConfigureRenderer(MeshRenderer target)
+    {
+        target.sharedMaterial = VisualMaterialFactory.TeamColorTransparent;
+        target.shadowCastingMode = ShadowCastingMode.Off;
+        target.receiveShadows = false;
+    }
+
+    private static void DisableCollider(GameObject target)
+    {
+        Collider collider = target.GetComponent<Collider>();
+        if (collider != null) collider.enabled = false;
     }
 }
 

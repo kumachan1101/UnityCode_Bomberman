@@ -79,17 +79,44 @@ public class ModernVisualStyleTests
         Assert.That(visual.HasContactShadow, Is.True);
         Assert.That(visual.HasTeamMarker, Is.True);
         Assert.That(visual.HasTeamAccent, Is.True);
+        Assert.That(visual.HasTeamBeacon, Is.True);
         Assert.That(visual.TeamColor.b, Is.GreaterThan(0.8f));
         Assert.That(visual.TeamColor.r, Is.LessThan(0.2f));
         Assert.That(character.transform.Find("ModernContactShadow"), Is.Not.Null);
         Assert.That(character.transform.Find("ModernTeamMarker"), Is.Not.Null);
         Assert.That(character.transform.Find("ModernTeamAccent"), Is.Not.Null);
+        Assert.That(character.transform.Find("ModernTeamBeacon"), Is.Not.Null);
         Assert.That(body.GetComponent<Renderer>().sharedMaterial.shader.name,
             Does.Contain("Standard").Or.Contain("Diffuse"));
         Assert.That(body.GetComponent<Renderer>().sharedMaterial.color.b,
             Is.GreaterThan(body.GetComponent<Renderer>().sharedMaterial.color.r));
 
         Object.DestroyImmediate(character);
+    }
+
+    [Test]
+    public void BlastAfterglowKeepsTeamColorWithoutGameplayColliders()
+    {
+        Color blue = ModernTeamIdentity.FromMaterialType(
+            MaterialTypes.BomMaterial2, Color.black);
+        ModernBlastAfterglow afterglow = ModernBlastAfterglow.Spawn(Vector3.zero, blue);
+
+        Assert.That(ModernBlastAfterglow.LifetimeSeconds, Is.GreaterThan(1.2f));
+        Assert.That(afterglow.IsVisible, Is.True);
+        Assert.That(afterglow.TeamColor.b, Is.GreaterThan(0.8f));
+        Assert.That(afterglow.TeamColor.r, Is.LessThan(0.2f));
+        Assert.That(afterglow.transform.Find("ColorShell"), Is.Not.Null);
+        Assert.That(afterglow.transform.Find("ColorRing"), Is.Not.Null);
+        Assert.That(afterglow.GetComponentsInChildren<Collider>(true)
+            .Count(collider => collider.enabled), Is.EqualTo(0));
+
+        afterglow.Advance(ModernBlastAfterglow.LifetimeSeconds * 0.5f);
+        Assert.That(afterglow.IsVisible, Is.True,
+            "Team color should remain readable after the gameplay blast starts fading.");
+        afterglow.Advance(ModernBlastAfterglow.LifetimeSeconds);
+        Assert.That(afterglow.IsVisible, Is.False);
+
+        Object.DestroyImmediate(afterglow.gameObject);
     }
 
     [Test]
