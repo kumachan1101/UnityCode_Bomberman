@@ -6,6 +6,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 {
     public Joystick joystick;
 	private Vector3 moveVector;
+    private Vector3 uiPointerMoveVector;
+    private bool uiPointerActive;
     private bool gestureControlEnabled;
     private RectTransform gestureHandle;
     private Vector2 gestureHandleHome;
@@ -43,13 +45,17 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     }
 
 	public Vector3 GetMoveVector(){
-		return moveVector;
+		return gestureControlEnabled && uiPointerActive
+            ? uiPointerMoveVector
+            : moveVector;
 	}
 
     public void SetGestureControlEnabled(bool enabled)
     {
         gestureControlEnabled = enabled;
         moveVector = Vector3.zero;
+        uiPointerMoveVector = Vector3.zero;
+        uiPointerActive = false;
         UpdateGestureHandle(Vector2.zero);
     }
 
@@ -57,7 +63,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     {
         if (!gestureControlEnabled) return;
         moveVector = new Vector3(direction.x, 0f, direction.y);
-        UpdateGestureHandle(direction);
+        if (!uiPointerActive)
+            UpdateGestureHandle(direction);
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -72,8 +79,10 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (gestureControlEnabled)
-            SetGestureMoveVector(Vector2.zero);
+        if (!gestureControlEnabled) return;
+        uiPointerActive = false;
+        uiPointerMoveVector = Vector3.zero;
+        UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
     }
 
     private void UpdateFromUiPointer(PointerEventData eventData)
@@ -89,7 +98,12 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
             Mathf.Min(area.rect.width, area.rect.height) * 0.34f, 1f);
         Vector2 direction = Vector2.ClampMagnitude(
             (localPoint - area.rect.center) / responseRadius, 1f);
-        SetGestureMoveVector(direction);
+        // Keep UI pointer input separate from the full-screen recognizer. A WebGL
+        // browser can report both streams for one finger, and the raw stream may
+        // briefly publish zero; the active joystick must win until pointer-up.
+        uiPointerActive = true;
+        uiPointerMoveVector = new Vector3(direction.x, 0f, direction.y);
+        UpdateGestureHandle(direction);
     }
 
     private void UpdateGestureHandle(Vector2 direction)

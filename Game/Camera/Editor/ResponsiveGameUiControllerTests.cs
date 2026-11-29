@@ -116,8 +116,12 @@ public class ResponsiveGameUiControllerTests
             {
                 position = rightEdge
             });
+            pointerJoystick.SetGestureMoveVector(Vector2.zero);
             Assert.That(pointerJoystick.GetMoveVector().x, Is.GreaterThan(0.2f),
-                screenType.Name + " tap-and-hold on the right edge moves right");
+                screenType.Name + " UI hold wins over a duplicate zero raw pointer");
+            pointerJoystick.OnPointerUp(null);
+            Assert.That(pointerJoystick.GetMoveVector(), Is.EqualTo(Vector3.zero),
+                screenType.Name + " pointer-up stops movement");
             Assert.That(joystick.gameObject.activeSelf, Is.True,
                 screenType.Name + " movement input remains connected");
             gestureInput.SetGestureMode(false);
