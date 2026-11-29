@@ -8,7 +8,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     public static readonly Vector2 BombButtonSize = new Vector2(176f, 176f);
     public static readonly Vector2 MovementJoystickSize = new Vector2(192f, 192f);
     public static readonly Vector2 ReturnButtonSize = new Vector2(240f, 76f);
-    public static readonly Vector2 PowerGaugeSize = new Vector2(260f, 32f);
+    public static readonly Vector2 PowerGaugeSize = new Vector2(300f, 42f);
 
     private const float Margin = 28f;
     private const float BottomControlMargin = 44f;
@@ -204,7 +204,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     private static float GetPowerGaugeWidth(float availableWidth)
     {
         float twoColumnWidth = (availableWidth - Margin * 2f - GaugeGap) * 0.5f;
-        return Mathf.Clamp(twoColumnWidth, 120f, PowerGaugeSize.x);
+        return Mathf.Clamp(twoColumnWidth, 150f, PowerGaugeSize.x);
     }
 
     private static float GetTowerActionBottomMargin(float availableWidth)

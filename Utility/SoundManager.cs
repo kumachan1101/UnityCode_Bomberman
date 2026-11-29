@@ -4,11 +4,12 @@ using UnityEngine;
 public class SoundManager : MonoBehaviour
 {
     public const string SoundEnabledPreference = "Bomberman.SoundEnabled";
-    public const float MasterOutputVolume = 0.68f;
-    public const float DropBombVolumeScale = 0.42f;
-    public const float GetItemVolumeScale = 0.38f;
-    public const float ExplosionVolumeScale = 0.68f;
-    public const float ExplosionImpactVolumeScale = 0.72f;
+    public const float MasterOutputVolume = 0.9f;
+    public const float DropBombVolumeScale = 0.72f;
+    public const float GetItemVolumeScale = 0.62f;
+    public const float ExplosionVolumeScale = 0.92f;
+    public const float ExplosionImpactVolumeScale = 0.94f;
+    public const float AudioReadyVolumeScale = 0.34f;
     public const float DropBombCooldownSeconds = 0.06f;
     public const float GetItemCooldownSeconds = 0.08f;
     public const float ExplosionCooldownSeconds = 0.10f;
@@ -25,6 +26,7 @@ public class SoundManager : MonoBehaviour
     private AudioSource audioSource;
     private AudioSource explosionSource;
     private AudioSource impactSource;
+    private AudioClip audioReadyClip;
     private float nextDropBombTime;
     private float nextGetItemTime;
     private float nextExplosionTime;
@@ -35,10 +37,12 @@ public class SoundManager : MonoBehaviour
     public AudioClip ExplosionImpactClip { get; private set; }
     public float LastExplosionPitch { get; private set; } = 1f;
     public int ExplosionLayerCount => ExplosionImpactClip == null ? 1 : 2;
+    public bool AudioUnlocked { get; private set; }
+    public int AudioUnlockCount { get; private set; }
     public bool IsAudioReady => audioSource != null &&
         explosionSource != null && impactSource != null &&
         sDropBomb != null && sGetItem != null && sExploison != null &&
-        ExplosionImpactClip != null;
+        ExplosionImpactClip != null && audioReadyClip != null;
 
     private void Awake()
     {
@@ -55,6 +59,7 @@ public class SoundManager : MonoBehaviour
             explosionSource = CreateLayerSource("ExplosionBodyAudio");
             impactSource = CreateLayerSource("ExplosionImpactAudio");
             ExplosionImpactClip = CreateExplosionImpactClip();
+            audioReadyClip = CreateAudioReadyClip();
             ApplySoundEnabled(PlayerPrefs.GetInt(SoundEnabledPreference, 1) != 0);
         }
         else
@@ -62,6 +67,13 @@ public class SoundManager : MonoBehaviour
             // 既に存在するインスタンスがある場合、このGameObjectを破棄
             Destroy(gameObject);
         }
+    }
+
+    private void Update()
+    {
+        if (AudioUnlocked || !IsSoundEnabled) return;
+        if (Input.anyKeyDown || Input.GetMouseButtonDown(0) || Input.touchCount > 0)
+            UnlockAudioFromUserGesture();
     }
 
     // 効果音を再生するメソッド
@@ -147,6 +159,39 @@ public class SoundManager : MonoBehaviour
         source.loop = false;
         source.spatialBlend = 0f;
         source.volume = MasterOutputVolume;
+        source.ignoreListenerPause = true;
+    }
+
+    public bool UnlockAudioFromUserGesture()
+    {
+        if (!IsSoundEnabled || audioSource == null || audioReadyClip == null) return false;
+        AudioListener.pause = false;
+        AudioListener.volume = 1f;
+        AudioUnlocked = true;
+        AudioUnlockCount++;
+        audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
+        return true;
+    }
+
+    private static AudioClip CreateAudioReadyClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.14f;
+        int sampleCount = Mathf.RoundToInt(sampleRate * duration);
+        float[] samples = new float[sampleCount];
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = i / (float)sampleRate;
+            float frequency = time < 0.07f ? 660f : 880f;
+            float attack = Mathf.Clamp01(time / 0.008f);
+            float release = Mathf.Clamp01((duration - time) / 0.045f);
+            samples[i] = Mathf.Sin(2f * Mathf.PI * frequency * time) *
+                attack * release * 0.32f;
+        }
+        AudioClip clip = AudioClip.Create("audio_ready", sampleCount, 1,
+            sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
     }
 
     private static AudioClip CreateExplosionImpactClip()
@@ -202,6 +247,7 @@ public class SoundManager : MonoBehaviour
     public void SetSoundEnabled(bool enabled)
     {
         ApplySoundEnabled(enabled);
+        if (enabled) UnlockAudioFromUserGesture();
         PlayerPrefs.SetInt(SoundEnabledPreference, enabled ? 1 : 0);
         PlayerPrefs.Save();
     }
@@ -209,6 +255,11 @@ public class SoundManager : MonoBehaviour
     private void ApplySoundEnabled(bool enabled)
     {
         IsSoundEnabled = enabled;
+        if (enabled)
+        {
+            AudioListener.pause = false;
+            AudioListener.volume = 1f;
+        }
         if (audioSource != null) audioSource.mute = !enabled;
         if (explosionSource != null) explosionSource.mute = !enabled;
         if (impactSource != null) impactSource.mute = !enabled;

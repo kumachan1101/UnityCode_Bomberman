@@ -518,6 +518,35 @@ public sealed class GameStatusAndAudioTests
     }
 
     [UnityTest]
+    public IEnumerator PowerGaugeShowsPlayerNumberAndExactRemainingPower()
+    {
+        GameObject canvasObject = Object.Instantiate(
+            Resources.Load<GameObject>("CanvasPowerGage"));
+        canvasObject.name = "CanvasPowerGage3";
+        PowerGage_Slider gauge = canvasObject.GetComponent<PowerGage_Slider>();
+        gauge.SetPlayerNo(3);
+        gauge.SetPlayerCnt(1);
+        yield return null;
+
+        Slider slider = canvasObject.transform.Find("Slider").GetComponent<Slider>();
+        slider.maxValue = 8f;
+        slider.value = 5f;
+        gauge.RefreshReadout();
+
+        Assert.That(gauge.HasPowerReadout, Is.True);
+        Assert.That(gauge.PowerReadoutText, Is.EqualTo("P3  POWER  5 / 8"));
+        Text readout = slider.transform.Find("PowerReadout").GetComponent<Text>();
+        Assert.That(readout.fontStyle, Is.EqualTo(FontStyle.Bold));
+        Assert.That(readout.color, Is.EqualTo(Color.white));
+        Assert.That(readout.GetComponent<Outline>(), Is.Not.Null);
+        Assert.That(slider.fillRect.GetComponent<Image>().color.g,
+            Is.GreaterThan(0.85f));
+
+        Object.Destroy(canvasObject);
+        yield return null;
+    }
+
+    [UnityTest]
     public IEnumerator SoundPrefabHasClipsAndActuallyRequestsPlayback()
     {
         int previousPreference = PlayerPrefs.GetInt(
@@ -537,10 +566,13 @@ public sealed class GameStatusAndAudioTests
         AudioSource source = sound.GetComponent<AudioSource>();
         Assert.That(source, Is.Not.Null);
         Assert.That(source.volume, Is.EqualTo(SoundManager.MasterOutputVolume).Within(0.001f));
-        Assert.That(SoundManager.DropBombVolumeScale, Is.LessThanOrEqualTo(0.5f));
-        Assert.That(SoundManager.GetItemVolumeScale, Is.LessThanOrEqualTo(0.4f));
-        Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.6f, 0.8f));
-        Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.6f, 0.8f));
+        Assert.That(SoundManager.DropBombVolumeScale, Is.InRange(0.65f, 0.8f));
+        Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.55f, 0.7f));
+        Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.85f, 1f));
+        Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.85f, 1f));
+        Assert.That(sound.UnlockAudioFromUserGesture(), Is.True);
+        Assert.That(sound.AudioUnlocked, Is.True);
+        Assert.That(sound.AudioUnlockCount, Is.EqualTo(1));
         Assert.That(sound.ExplosionLayerCount, Is.EqualTo(2));
         Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
             Is.GreaterThanOrEqualTo(3));

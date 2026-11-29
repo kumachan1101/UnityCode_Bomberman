@@ -425,6 +425,7 @@ public static class VisualMaterialFactory
 {
     private static Material additiveMaterial;
     private static Material teamColorMaterial;
+    private static Material teamColorOpaqueMaterial;
     private static Material smokeMaterial;
     private static Material contactShadowMaterial;
     private static Texture2D softSmokeTexture;
@@ -454,6 +455,19 @@ public static class VisualMaterialFactory
                 teamColorMaterial.color = Color.white;
             }
             return teamColorMaterial;
+        }
+    }
+
+    public static Material TeamColorOpaque
+    {
+        get
+        {
+            if (teamColorOpaqueMaterial == null)
+            {
+                teamColorOpaqueMaterial = CreateStandard("Runtime Solid Team Color",
+                    Color.white, 0.02f, 0.24f);
+            }
+            return teamColorOpaqueMaterial;
         }
     }
 
@@ -1085,14 +1099,20 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
 public sealed class ModernBlastAfterglow : MonoBehaviour
 {
-    public const float LifetimeSeconds = 1.5f;
+    public const float LifetimeSeconds = 2.2f;
+    public const float StrongHoldSeconds = 1.6f;
 
     private Transform colorShell;
     private Transform colorRing;
     private MeshRenderer shellRenderer;
     private MeshRenderer ringRenderer;
+    private Transform colorSlashHorizontal;
+    private Transform colorSlashVertical;
+    private MeshRenderer horizontalRenderer;
+    private MeshRenderer verticalRenderer;
     private MaterialPropertyBlock shellProperties;
     private MaterialPropertyBlock ringProperties;
+    private MaterialPropertyBlock solidProperties;
     private float elapsed;
 
     public Color TeamColor { get; private set; }
@@ -1113,7 +1133,8 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         elapsed += Mathf.Max(0f, deltaTime);
         float normalized = Mathf.Clamp01(elapsed / LifetimeSeconds);
         float expansion = Mathf.SmoothStep(0f, 1f, normalized);
-        float fade = 1f - Mathf.SmoothStep(0.7f, 1f, normalized);
+        float fadeStart = StrongHoldSeconds / LifetimeSeconds;
+        float fade = 1f - Mathf.SmoothStep(fadeStart, 1f, normalized);
 
         colorShell.localScale = new Vector3(
             Mathf.Lerp(0.38f, 1.02f, expansion),
@@ -1121,8 +1142,12 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
             Mathf.Lerp(0.38f, 1.02f, expansion));
         colorRing.localScale = new Vector3(
             Mathf.Lerp(0.42f, 1.24f, expansion),
-            0.012f,
+            0.024f,
             Mathf.Lerp(0.42f, 1.24f, expansion));
+        float slashLength = Mathf.Lerp(0.76f, 1.04f, expansion) *
+            Mathf.Lerp(1f, 0.35f, 1f - fade);
+        colorSlashHorizontal.localScale = new Vector3(slashLength, 0.026f, 0.13f);
+        colorSlashVertical.localScale = new Vector3(0.13f, 0.026f, slashLength);
 
         Color shellColor = TeamColor;
         shellColor.a = fade * 0.54f;
@@ -1130,13 +1155,19 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         ringColor.a = fade * 0.92f;
         VisualMaterialFactory.SetParticleColor(shellProperties, shellColor);
         VisualMaterialFactory.SetParticleColor(ringProperties, ringColor);
+        solidProperties.SetColor("_Color", TeamColor);
+        solidProperties.SetColor("_BaseColor", TeamColor);
         shellRenderer.SetPropertyBlock(shellProperties);
         ringRenderer.SetPropertyBlock(ringProperties);
+        horizontalRenderer.SetPropertyBlock(solidProperties);
+        verticalRenderer.SetPropertyBlock(solidProperties);
 
         if (normalized < 1f) return;
         IsVisible = false;
         shellRenderer.enabled = false;
         ringRenderer.enabled = false;
+        horizontalRenderer.enabled = false;
+        verticalRenderer.enabled = false;
         if (Application.isPlaying) Destroy(gameObject);
     }
 
@@ -1150,6 +1181,7 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         TeamColor = teamColor;
         shellProperties = new MaterialPropertyBlock();
         ringProperties = new MaterialPropertyBlock();
+        solidProperties = new MaterialPropertyBlock();
 
         GameObject shellObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         shellObject.name = "ColorShell";
@@ -1169,6 +1201,24 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         ringRenderer = ringObject.GetComponent<MeshRenderer>();
         ConfigureRenderer(ringRenderer);
 
+        GameObject horizontalObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        horizontalObject.name = "TeamColorSlashHorizontal";
+        horizontalObject.transform.SetParent(transform, false);
+        horizontalObject.transform.localPosition = Vector3.up * 0.052f;
+        DisableCollider(horizontalObject);
+        colorSlashHorizontal = horizontalObject.transform;
+        horizontalRenderer = horizontalObject.GetComponent<MeshRenderer>();
+        ConfigureSolidRenderer(horizontalRenderer);
+
+        GameObject verticalObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        verticalObject.name = "TeamColorSlashVertical";
+        verticalObject.transform.SetParent(transform, false);
+        verticalObject.transform.localPosition = Vector3.up * 0.054f;
+        DisableCollider(verticalObject);
+        colorSlashVertical = verticalObject.transform;
+        verticalRenderer = verticalObject.GetComponent<MeshRenderer>();
+        ConfigureSolidRenderer(verticalRenderer);
+
         IsVisible = true;
         Advance(0f);
     }
@@ -1176,6 +1226,13 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
     private static void ConfigureRenderer(MeshRenderer target)
     {
         target.sharedMaterial = VisualMaterialFactory.TeamColorTransparent;
+        target.shadowCastingMode = ShadowCastingMode.Off;
+        target.receiveShadows = false;
+    }
+
+    private static void ConfigureSolidRenderer(MeshRenderer target)
+    {
+        target.sharedMaterial = VisualMaterialFactory.TeamColorOpaque;
         target.shadowCastingMode = ShadowCastingMode.Off;
         target.receiveShadows = false;
     }

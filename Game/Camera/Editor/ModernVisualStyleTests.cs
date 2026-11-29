@@ -101,12 +101,15 @@ public class ModernVisualStyleTests
             MaterialTypes.BomMaterial2, Color.black);
         ModernBlastAfterglow afterglow = ModernBlastAfterglow.Spawn(Vector3.zero, blue);
 
-        Assert.That(ModernBlastAfterglow.LifetimeSeconds, Is.GreaterThan(1.2f));
+        Assert.That(ModernBlastAfterglow.LifetimeSeconds, Is.GreaterThanOrEqualTo(2f));
+        Assert.That(ModernBlastAfterglow.StrongHoldSeconds, Is.GreaterThanOrEqualTo(1.5f));
         Assert.That(afterglow.IsVisible, Is.True);
         Assert.That(afterglow.TeamColor.b, Is.GreaterThan(0.8f));
         Assert.That(afterglow.TeamColor.r, Is.LessThan(0.2f));
         Assert.That(afterglow.transform.Find("ColorShell"), Is.Not.Null);
         Assert.That(afterglow.transform.Find("ColorRing"), Is.Not.Null);
+        Assert.That(afterglow.transform.Find("TeamColorSlashHorizontal"), Is.Not.Null);
+        Assert.That(afterglow.transform.Find("TeamColorSlashVertical"), Is.Not.Null);
         Assert.That(afterglow.GetComponentsInChildren<Collider>(true)
             .Count(collider => collider.enabled), Is.EqualTo(0));
 
