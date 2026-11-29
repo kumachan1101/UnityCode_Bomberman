@@ -159,6 +159,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private const float MinimumDragThreshold = 18f;
     private const float MaximumDragThreshold = 48f;
     private const float RelativeDragThreshold = 0.04f;
+    private const int MousePointerId = -1;
 
     private readonly HashSet<int> ignoredPointers = new HashSet<int>();
     private readonly HashSet<int> movementOnlyPointers = new HashSet<int>();
@@ -185,10 +186,10 @@ public sealed class TouchGestureInputController : MonoBehaviour
         joystickController = joystick != null ? joystick.GetComponent<JoystickController>() : null;
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
-        // Use Unity's direct touch stream on phones because some mobile WebGL
-        // browsers do not consistently forward drag events to legacy UI controls.
-        // The joystick and BOMB button remain visible, so the controls stay clear.
-        SetGestureMode(Input.touchSupported || Application.isMobilePlatform);
+        // Unity 2021 WebGL does not consistently forward pointer-drag callbacks to
+        // the legacy joystick. Use the direct pointer stream on every platform;
+        // the visible joystick and BOMB button still explain the controls.
+        SetGestureMode(true);
     }
 
     private void Update()
@@ -203,6 +204,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
             observedPointers.Add(touch.fingerId);
             ProcessTouch(touch);
         }
+        if (Input.touchCount == 0)
+            ProcessMouse();
 
         // Do not rely solely on Ended/Canceled. Under a rapid WebGL flick the
         // browser can drop that one-frame event, while the next frame already
@@ -277,6 +280,40 @@ public sealed class TouchGestureInputController : MonoBehaviour
                 if (!ignoredPointers.Remove(pointerId)) recognizer.CancelPointer(pointerId);
                 break;
         }
+    }
+
+    private void ProcessMouse()
+    {
+        Vector2 position = Input.mousePosition;
+        if (Input.GetMouseButtonDown(0))
+        {
+            observedPointers.Add(MousePointerId);
+            if (IsOverProtectedButton(MousePointerId, position))
+            {
+                ignoredPointers.Add(MousePointerId);
+                return;
+            }
+            if (IsInsideJoystick(position))
+                movementOnlyPointers.Add(MousePointerId);
+            recognizer.PointerDown(MousePointerId, position, Time.unscaledTime);
+            return;
+        }
+
+        if (Input.GetMouseButton(0))
+        {
+            observedPointers.Add(MousePointerId);
+            if (!ignoredPointers.Contains(MousePointerId))
+                recognizer.PointerMove(MousePointerId, position);
+            return;
+        }
+
+        if (!Input.GetMouseButtonUp(0)) return;
+        if (ignoredPointers.Remove(MousePointerId)) return;
+        TouchGestureResult result = recognizer.PointerUp(
+            MousePointerId, position, Time.unscaledTime);
+        bool movementOnly = movementOnlyPointers.Remove(MousePointerId);
+        if (!movementOnly && result == TouchGestureResult.BombTap)
+            RequestDropBomb();
     }
 
     private void ApplyMovement()
