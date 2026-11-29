@@ -9,7 +9,7 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-11-29";
-    public const string PublicVersion = "1.8.0";
+    public const string PublicVersion = "1.8.1";
 
     [PostProcessBuild(1000)]
     public static void OnPostprocessBuild(BuildTarget target, string outputPath)

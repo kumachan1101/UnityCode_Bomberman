@@ -267,6 +267,8 @@ public class BrokenBlockManager : MonoBehaviourPunCallbacks
         g.transform.position = new Vector3(x, y, z);
         ModernVisualStyle.ApplyBlock(g, ModernBlockKind.Destructible);
         BrokenList.Add(g);
+        if (SoundManager.Instance != null)
+            SoundManager.Instance.PlaySoundEffect("BLOCKPLACE");
     }
 
     public void ClearBrokenList()

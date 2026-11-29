@@ -90,10 +90,18 @@ public class ResponsiveGameUiControllerTests
                 screenType.Name + " uses visible phone controls by default");
 
             gestureInput.SetGestureMode(true);
-            Assert.That(joystick.GetComponent<CanvasGroup>().alpha, Is.Zero,
-                screenType.Name + " gesture joystick");
-            Assert.That(bomb.GetComponent<CanvasGroup>().alpha, Is.Zero,
-                screenType.Name + " gesture bomb");
+            CanvasGroup gestureJoystick = joystick.GetComponent<CanvasGroup>();
+            CanvasGroup gestureBomb = bomb.GetComponent<CanvasGroup>();
+            Assert.That(gestureJoystick.alpha, Is.EqualTo(1f),
+                screenType.Name + " gesture joystick stays visible");
+            Assert.That(gestureJoystick.interactable, Is.False,
+                screenType.Name + " direct touch owns joystick drag");
+            Assert.That(gestureJoystick.blocksRaycasts, Is.False,
+                screenType.Name + " joystick cannot swallow WebGL touch events");
+            Assert.That(gestureBomb.alpha, Is.EqualTo(1f),
+                screenType.Name + " gesture bomb stays visible");
+            Assert.That(gestureBomb.interactable, Is.True,
+                screenType.Name + " bomb remains a real button");
             Assert.That(joystick.gameObject.activeSelf, Is.True,
                 screenType.Name + " movement input remains connected");
             gestureInput.SetGestureMode(false);
@@ -294,7 +302,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-11-29"));
-        Assert.That(result, Does.Contain("Version v1.8.0"));
+        Assert.That(result, Does.Contain("Version v1.8.1"));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));

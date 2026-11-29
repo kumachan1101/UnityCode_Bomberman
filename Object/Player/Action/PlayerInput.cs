@@ -18,6 +18,7 @@ public class PlayerInput
     private JoystickController joystickController;
 
     private Vector3 joystickMove;
+    public bool HasJoystickController { get { return joystickController != null; } }
     public PlayerInput()
     {
         // 入力状態を初期化
@@ -40,12 +41,7 @@ public class PlayerInput
             { InputAction.Enter, new[] { KeyCode.Return } }
         };
 
-        // ジョイスティックコントローラーの取得
-        GameObject joystickPlayer = GameObject.Find("JoystickPlayer");
-        if (joystickPlayer != null)
-        {
-            joystickController = joystickPlayer.GetComponent<JoystickController>();
-        }
+        RefreshJoystickController();
     }
 
     public bool IsInputActive(InputAction action)
@@ -55,6 +51,10 @@ public class PlayerInput
 
     public void UpdateInput()
     {
+        // The gameplay canvas is recreated on scene changes. PlayerAction can be
+        // initialized one frame before it, so keep reacquiring instead of holding
+        // a permanent null/destroyed reference.
+        if (joystickController == null) RefreshJoystickController();
         // キーボードの入力を更新
         foreach (var mapping in keyMappings)
         {
@@ -91,6 +91,10 @@ public class PlayerInput
             if (joystickMove.x < 0) inputStates[InputAction.Left] = true;
             if (joystickMove.x > 0) inputStates[InputAction.Right] = true;
         }
+        else
+        {
+            joystickMove = Vector3.zero;
+        }
     }
 
     public void ClearInput()
@@ -107,5 +111,13 @@ public class PlayerInput
 
     public Vector3 GetJoystickVector(){
         return joystickMove;
+    }
+
+    private void RefreshJoystickController()
+    {
+        GameObject joystickPlayer = GameObject.Find("JoystickPlayer");
+        joystickController = joystickPlayer != null
+            ? joystickPlayer.GetComponent<JoystickController>()
+            : null;
     }
 }

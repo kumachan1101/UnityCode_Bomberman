@@ -7,11 +7,13 @@ public class SoundManager : MonoBehaviour
     public const string SoundEnabledPreference = "Bomberman.SoundEnabled";
     public const float MasterOutputVolume = 0.9f;
     public const float DropBombVolumeScale = 0.72f;
+    public const float BlockPlaceVolumeScale = 0.46f;
     public const float GetItemVolumeScale = 0.62f;
     public const float ExplosionVolumeScale = 0.92f;
     public const float ExplosionImpactVolumeScale = 0.94f;
     public const float AudioReadyVolumeScale = 0.34f;
     public const float DropBombCooldownSeconds = 0.06f;
+    public const float BlockPlaceCooldownSeconds = 0.055f;
     public const float GetItemCooldownSeconds = 0.08f;
     public const float ExplosionCooldownSeconds = 0.10f;
 
@@ -30,6 +32,7 @@ public class SoundManager : MonoBehaviour
     private AudioClip audioReadyClip;
     private bool audioReadyFeedbackPlayed;
     private float nextDropBombTime;
+    private float nextBlockPlaceTime;
     private float nextGetItemTime;
     private float nextExplosionTime;
 
@@ -45,6 +48,7 @@ public class SoundManager : MonoBehaviour
     public int PlayedEffectCount { get; private set; }
     public bool IsSoundEnabled { get; private set; }
     public AudioClip ExplosionImpactClip { get; private set; }
+    public AudioClip BlockPlaceClip { get; private set; }
     public float LastExplosionPitch { get; private set; } = 1f;
     public int ExplosionLayerCount => ExplosionImpactClip == null ? 1 : 2;
     public bool AudioUnlocked { get; private set; }
@@ -55,7 +59,7 @@ public class SoundManager : MonoBehaviour
     public bool IsAudioReady => audioSource != null &&
         explosionSource != null && impactSource != null &&
         sDropBomb != null && sGetItem != null && sExploison != null &&
-        ExplosionImpactClip != null && audioReadyClip != null;
+        ExplosionImpactClip != null && BlockPlaceClip != null && audioReadyClip != null;
 
     private void Awake()
     {
@@ -72,6 +76,7 @@ public class SoundManager : MonoBehaviour
             explosionSource = CreateLayerSource("ExplosionBodyAudio");
             impactSource = CreateLayerSource("ExplosionImpactAudio");
             ExplosionImpactClip = CreateExplosionImpactClip();
+            BlockPlaceClip = CreateBlockPlaceClip();
             // Imported clips are decoded by Unity's WebGL audio backend. Prefer one for
             // the unlock chime because runtime-created clips are not reliable in every
             // browser/Unity 2021 combination.
@@ -110,6 +115,10 @@ public class SoundManager : MonoBehaviour
                 clipToPlay = sDropBomb;
                 volumeScale = DropBombVolumeScale;
                 break;
+            case "BLOCKPLACE":
+                clipToPlay = BlockPlaceClip;
+                volumeScale = BlockPlaceVolumeScale;
+                break;
             case "GETITEM":
                 clipToPlay = sGetItem;
                 volumeScale = GetItemVolumeScale;
@@ -132,6 +141,12 @@ public class SoundManager : MonoBehaviour
             case "DROPBOMB":
                 if (now < nextDropBombTime) return false;
                 nextDropBombTime = now + DropBombCooldownSeconds;
+                break;
+            case "BLOCKPLACE":
+                // Stage creation can instantiate several crates in one frame.
+                // Keep the tactile wooden knock without creating a harsh stack.
+                if (now < nextBlockPlaceTime) return false;
+                nextBlockPlaceTime = now + BlockPlaceCooldownSeconds;
                 break;
             case "GETITEM":
                 if (now < nextGetItemTime) return false;
@@ -307,6 +322,41 @@ public class SoundManager : MonoBehaviour
 
         AudioClip clip = AudioClip.Create("explosion_impact_layer", sampleCount,
             1, sampleRate, false);
+        clip.SetData(samples, 0);
+        return clip;
+    }
+
+    private static AudioClip CreateBlockPlaceClip()
+    {
+        const int sampleRate = 44100;
+        const float duration = 0.18f;
+        int sampleCount = Mathf.RoundToInt(sampleRate * duration);
+        float[] samples = new float[sampleCount];
+        System.Random random = new System.Random(20261129);
+        float filteredNoise = 0f;
+        float peak = 0f;
+
+        for (int i = 0; i < sampleCount; i++)
+        {
+            float time = i / (float)sampleRate;
+            float progress = time / duration;
+            float attack = Mathf.Clamp01(time / 0.004f);
+            float release = Mathf.Clamp01((duration - time) / 0.025f);
+            float randomSample = (float)(random.NextDouble() * 2d - 1d);
+            filteredNoise = Mathf.Lerp(filteredNoise, randomSample, 0.12f);
+            float woodBody = Mathf.Sin(2f * Mathf.PI * Mathf.Lerp(135f, 78f, progress) * time) *
+                Mathf.Exp(-17f * time);
+            float woodenTap = filteredNoise * Mathf.Exp(-27f * time);
+            float sample = (woodBody * 0.72f + woodenTap * 0.34f) * attack * release;
+            samples[i] = sample;
+            peak = Mathf.Max(peak, Mathf.Abs(sample));
+        }
+
+        float normalization = peak > 0f ? 0.56f / peak : 1f;
+        for (int i = 0; i < samples.Length; i++) samples[i] *= normalization;
+
+        AudioClip clip = AudioClip.Create("block_place_wood", sampleCount, 1,
+            sampleRate, false);
         clip.SetData(samples, 0);
         return clip;
     }

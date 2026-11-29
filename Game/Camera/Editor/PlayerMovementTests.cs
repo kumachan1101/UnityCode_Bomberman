@@ -179,6 +179,32 @@ public class PlayerMovementTests
         Assert.That(body.velocity.x, Is.Zero.Within(0.001f));
     }
 
+    [Test]
+    public void PlayerInputReacquiresCanvasJoystickCreatedAfterPlayer()
+    {
+        PlayerInput input = new PlayerInput();
+        Assert.That(input.HasJoystickController, Is.False);
+
+        GameObject joystickObject = new GameObject("JoystickPlayer");
+        try
+        {
+            JoystickController controller = joystickObject.AddComponent<JoystickController>();
+            controller.SetGestureControlEnabled(true);
+            controller.SetGestureMoveVector(new Vector2(0.85f, 0.25f));
+
+            input.UpdateInput();
+
+            Assert.That(input.HasJoystickController, Is.True);
+            Assert.That(input.IsInputActive(InputAction.Right), Is.True);
+            Assert.That(input.IsInputActive(InputAction.Up), Is.True);
+            Assert.That(input.GetJoystickVector().x, Is.EqualTo(0.85f).Within(0.001f));
+        }
+        finally
+        {
+            Object.DestroyImmediate(joystickObject);
+        }
+    }
+
     private void InvokePrivate(string methodName)
     {
         typeof(PlayerMovement).GetMethod(methodName, PrivateInstance).Invoke(movement, null);

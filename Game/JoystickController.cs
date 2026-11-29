@@ -6,12 +6,15 @@ public class JoystickController : MonoBehaviour
 	private Vector3 moveVector;
     private bool gestureControlEnabled;
 
+    public bool GestureControlEnabled { get { return gestureControlEnabled; } }
+
     void FixedUpdate()
     {
         if (gestureControlEnabled)
         {
-            if (!HasActiveTouch())
-                moveVector = Vector3.zero;
+            // TouchGestureInputController owns the lifecycle and clears stale
+            // pointers. Do not zero a valid vector here because WebGL may report
+            // touchCount one frame later than the UI update.
             return;
         }
 
@@ -28,8 +31,6 @@ public class JoystickController : MonoBehaviour
     }
 
 	public Vector3 GetMoveVector(){
-		if (gestureControlEnabled && !HasActiveTouch())
-			moveVector = Vector3.zero;
 		return moveVector;
 	}
 
@@ -45,14 +46,4 @@ public class JoystickController : MonoBehaviour
         moveVector = new Vector3(direction.x, 0f, direction.y);
     }
 
-    private static bool HasActiveTouch()
-    {
-        for (int index = 0; index < Input.touchCount; index++)
-        {
-            TouchPhase phase = Input.GetTouch(index).phase;
-            if (phase != TouchPhase.Ended && phase != TouchPhase.Canceled)
-                return true;
-        }
-        return false;
-    }
 }

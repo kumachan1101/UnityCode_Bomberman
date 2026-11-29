@@ -567,6 +567,7 @@ public sealed class GameStatusAndAudioTests
         Assert.That(source, Is.Not.Null);
         Assert.That(source.volume, Is.EqualTo(SoundManager.MasterOutputVolume).Within(0.001f));
         Assert.That(SoundManager.DropBombVolumeScale, Is.InRange(0.65f, 0.8f));
+        Assert.That(SoundManager.BlockPlaceVolumeScale, Is.InRange(0.35f, 0.55f));
         Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.55f, 0.7f));
         Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.85f, 1f));
         Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.85f, 1f));
@@ -584,6 +585,7 @@ public sealed class GameStatusAndAudioTests
         Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
             Is.GreaterThanOrEqualTo(3));
         AssertComfortableClip(sound.sDropBomb, "bomb_place_soft", 0.12f, 0.22f);
+        AssertComfortableClip(sound.BlockPlaceClip, "block_place_wood", 0.16f, 0.21f);
         AssertComfortableClip(sound.sGetItem, "item_collect_soft", 0.25f, 0.40f);
         AssertComfortableClip(sound.sExploison, "explosion_soft", 0.45f, 0.65f);
         AssertComfortableClip(sound.ExplosionImpactClip, "explosion_impact_layer", 0.6f, 0.75f);
@@ -593,6 +595,11 @@ public sealed class GameStatusAndAudioTests
         Assert.That(sound.PlaySoundEffect("DROPBOMB"), Is.False,
             "Rapid bomb placement sounds should not stack into a sharp peak.");
         Assert.That(sound.PlayedEffectCount, Is.EqualTo(before + 1));
+        int beforeBlock = sound.PlayedEffectCount;
+        Assert.That(sound.PlaySoundEffect("BLOCKPLACE"), Is.True);
+        Assert.That(sound.PlaySoundEffect("BLOCKPLACE"), Is.False,
+            "Rapid stage block creation should make distinct wooden knocks, not a sharp stack.");
+        Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeBlock + 1));
 
         Button soundButton = canvasObject.transform
             .Find("StageStatus/SoundToggle").GetComponent<Button>();

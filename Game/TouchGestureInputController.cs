@@ -161,12 +161,14 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private const float RelativeDragThreshold = 0.04f;
 
     private readonly HashSet<int> ignoredPointers = new HashSet<int>();
+    private readonly HashSet<int> movementOnlyPointers = new HashSet<int>();
     private readonly HashSet<int> observedPointers = new HashSet<int>();
     private readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
 
     private TouchGestureRecognizer recognizer;
     private JoystickController joystickController;
     private DropBomBtn dropBomButton;
+    private RectTransform joystickArea;
     private bool gestureModeEnabled;
 
     public bool GestureModeEnabled { get { return gestureModeEnabled; } }
@@ -179,13 +181,14 @@ public sealed class TouchGestureInputController : MonoBehaviour
     {
         Transform joystick = transform.Find("JoystickPlayer");
         Transform bomb = transform.Find("bom");
+        joystickArea = joystick as RectTransform;
         joystickController = joystick != null ? joystick.GetComponent<JoystickController>() : null;
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
-        // Full-screen invisible gestures were difficult to discover and made precise
-        // turns unreliable on phones. Use the visible joystick and bomb button by
-        // default; gesture mode remains available for tests or an optional setting.
-        SetGestureMode(false);
+        // Use Unity's direct touch stream on phones because some mobile WebGL
+        // browsers do not consistently forward drag events to legacy UI controls.
+        // The joystick and BOMB button remain visible, so the controls stay clear.
+        SetGestureMode(Input.touchSupported || Application.isMobilePlatform);
     }
 
     private void Update()
@@ -206,6 +209,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
         // reports no finger. Reconcile against the actual active touch list.
         recognizer.CancelPointersExcept(observedPointers);
         ignoredPointers.RemoveWhere(pointerId => !observedPointers.Contains(pointerId));
+        movementOnlyPointers.RemoveWhere(pointerId => !observedPointers.Contains(pointerId));
         if (observedPointers.Count == 0)
             recognizer.Reset();
 
@@ -230,8 +234,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
     public void SetGestureMode(bool enabled)
     {
         gestureModeEnabled = enabled;
-        SetLegacyControlVisible(transform.Find("JoystickPlayer"), !enabled);
-        SetLegacyControlVisible(transform.Find("bom"), !enabled);
+        SetControlState(transform.Find("JoystickPlayer"), true, !enabled);
+        SetControlState(transform.Find("bom"), true, true);
 
         if (joystickController != null)
             joystickController.SetGestureControlEnabled(enabled);
@@ -249,6 +253,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
                     ignoredPointers.Add(pointerId);
                     return;
                 }
+                if (IsInsideJoystick(touch.position))
+                    movementOnlyPointers.Add(pointerId);
                 recognizer.PointerDown(pointerId, touch.position, Time.unscaledTime);
                 break;
             case TouchPhase.Moved:
@@ -258,13 +264,16 @@ public sealed class TouchGestureInputController : MonoBehaviour
                 break;
             case TouchPhase.Ended:
                 if (ignoredPointers.Remove(pointerId)) return;
-                if (recognizer.PointerUp(pointerId, touch.position, Time.unscaledTime) ==
-                    TouchGestureResult.BombTap)
+                TouchGestureResult result = recognizer.PointerUp(
+                    pointerId, touch.position, Time.unscaledTime);
+                bool movementOnly = movementOnlyPointers.Remove(pointerId);
+                if (!movementOnly && result == TouchGestureResult.BombTap)
                 {
                     RequestDropBomb();
                 }
                 break;
             case TouchPhase.Canceled:
+                movementOnlyPointers.Remove(pointerId);
                 if (!ignoredPointers.Remove(pointerId)) recognizer.CancelPointer(pointerId);
                 break;
         }
@@ -309,6 +318,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private void ResetInput()
     {
         ignoredPointers.Clear();
+        movementOnlyPointers.Clear();
         observedPointers.Clear();
         if (recognizer != null) recognizer.Reset();
         if (joystickController != null)
@@ -322,13 +332,24 @@ public sealed class TouchGestureInputController : MonoBehaviour
             MinimumDragThreshold, MaximumDragThreshold);
     }
 
-    private static void SetLegacyControlVisible(Transform control, bool visible)
+    private bool IsInsideJoystick(Vector2 screenPosition)
+    {
+        if (joystickArea == null || !joystickArea.gameObject.activeInHierarchy) return false;
+        Canvas canvas = joystickArea.GetComponentInParent<Canvas>();
+        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+            ? canvas.worldCamera
+            : null;
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            joystickArea, screenPosition, camera);
+    }
+
+    private static void SetControlState(Transform control, bool visible, bool interactive)
     {
         if (control == null) return;
         CanvasGroup canvasGroup = control.GetComponent<CanvasGroup>();
         if (canvasGroup == null) canvasGroup = control.gameObject.AddComponent<CanvasGroup>();
         canvasGroup.alpha = visible ? 1f : 0f;
-        canvasGroup.interactable = visible;
-        canvasGroup.blocksRaycasts = visible;
+        canvasGroup.interactable = interactive;
+        canvasGroup.blocksRaycasts = interactive;
     }
 }
