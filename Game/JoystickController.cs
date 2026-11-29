@@ -4,6 +4,10 @@ using UnityEngine.EventSystems;
 public class JoystickController : MonoBehaviour, IPointerDownHandler,
     IDragHandler, IPointerUpHandler
 {
+    private static JoystickController sharedUiPointerController;
+    private static Vector3 sharedUiPointerMoveVector;
+    private static Vector3 sharedGestureMoveVector;
+
     public Joystick joystick;
 	private Vector3 moveVector;
     private Vector3 uiPointerMoveVector;
@@ -13,6 +17,15 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     private Vector2 gestureHandleHome;
 
     public bool GestureControlEnabled { get { return gestureControlEnabled; } }
+    public static Vector3 SharedMoveVector
+    {
+        get
+        {
+            return sharedUiPointerController != null
+                ? sharedUiPointerMoveVector
+                : sharedGestureMoveVector;
+        }
+    }
 
     private void Awake()
     {
@@ -20,6 +33,15 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         gestureHandle = handle as RectTransform;
         if (gestureHandle != null)
             gestureHandleHome = gestureHandle.anchoredPosition;
+    }
+
+    private void OnDisable()
+    {
+        if (sharedUiPointerController == this)
+        {
+            sharedUiPointerController = null;
+            sharedUiPointerMoveVector = Vector3.zero;
+        }
     }
 
     void FixedUpdate()
@@ -63,6 +85,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     {
         if (!gestureControlEnabled) return;
         moveVector = new Vector3(direction.x, 0f, direction.y);
+        if (sharedUiPointerController == null)
+            sharedGestureMoveVector = moveVector;
         if (!uiPointerActive)
             UpdateGestureHandle(direction);
     }
@@ -82,6 +106,11 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         if (!gestureControlEnabled) return;
         uiPointerActive = false;
         uiPointerMoveVector = Vector3.zero;
+        if (sharedUiPointerController == this)
+        {
+            sharedUiPointerController = null;
+            sharedUiPointerMoveVector = Vector3.zero;
+        }
         UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
     }
 
@@ -103,6 +132,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         // briefly publish zero; the active joystick must win until pointer-up.
         uiPointerActive = true;
         uiPointerMoveVector = new Vector3(direction.x, 0f, direction.y);
+        sharedUiPointerController = this;
+        sharedUiPointerMoveVector = uiPointerMoveVector;
         UpdateGestureHandle(direction);
     }
 

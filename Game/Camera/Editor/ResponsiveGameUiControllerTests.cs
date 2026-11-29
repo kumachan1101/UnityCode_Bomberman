@@ -119,6 +119,8 @@ public class ResponsiveGameUiControllerTests
             pointerJoystick.SetGestureMoveVector(Vector2.zero);
             Assert.That(pointerJoystick.GetMoveVector().x, Is.GreaterThan(0.2f),
                 screenType.Name + " UI hold wins over a duplicate zero raw pointer");
+            Assert.That(JoystickController.SharedMoveVector.x, Is.GreaterThan(0.2f),
+                screenType.Name + " active Canvas publishes input to every player");
             pointerJoystick.OnPointerUp(null);
             Assert.That(pointerJoystick.GetMoveVector(), Is.EqualTo(Vector3.zero),
                 screenType.Name + " pointer-up stops movement");

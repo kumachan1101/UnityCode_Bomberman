@@ -86,6 +86,9 @@ public class PlayerInput
         if (joystickController != null)
         {
             joystickMove = joystickController.GetMoveVector();
+            Vector3 sharedMove = JoystickController.SharedMoveVector;
+            if (sharedMove != Vector3.zero || joystickMove == Vector3.zero)
+                joystickMove = sharedMove;
             if (joystickMove.z > 0) inputStates[InputAction.Up] = true;
             if (joystickMove.z < 0) inputStates[InputAction.Down] = true;
             if (joystickMove.x < 0) inputStates[InputAction.Left] = true;
@@ -93,7 +96,14 @@ public class PlayerInput
         }
         else
         {
-            joystickMove = Vector3.zero;
+            // A player can be created before the active Canvas, or GameObject.Find
+            // can briefly return an older Canvas during a scene transition. The
+            // controller that actually received the pointer still publishes here.
+            joystickMove = JoystickController.SharedMoveVector;
+            if (joystickMove.z > 0) inputStates[InputAction.Up] = true;
+            if (joystickMove.z < 0) inputStates[InputAction.Down] = true;
+            if (joystickMove.x < 0) inputStates[InputAction.Left] = true;
+            if (joystickMove.x > 0) inputStates[InputAction.Right] = true;
         }
     }
 
