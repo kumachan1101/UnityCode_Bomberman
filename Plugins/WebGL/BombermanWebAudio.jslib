@@ -1,4 +1,15 @@
 mergeInto(LibraryManager.library, {
+  BombermanExposeWebAudio: function () {
+    if (typeof WEBAudio === 'undefined' || !WEBAudio.audioContext) {
+      window.bombermanAudioContextState = 'missing';
+      return 0;
+    }
+
+    window.bombermanUnityAudioContext = WEBAudio.audioContext;
+    window.bombermanAudioContextState = WEBAudio.audioContext.state;
+    return 1;
+  },
+
   BombermanResumeWebAudio: function () {
     if (typeof WEBAudio === 'undefined' || !WEBAudio.audioContext) {
       window.bombermanAudioContextState = 'missing';
@@ -6,6 +17,7 @@ mergeInto(LibraryManager.library, {
     }
 
     var context = WEBAudio.audioContext;
+    window.bombermanUnityAudioContext = context;
     var lastPublishedState = null;
     var publishState = function () {
       window.bombermanAudioContextState = context.state;

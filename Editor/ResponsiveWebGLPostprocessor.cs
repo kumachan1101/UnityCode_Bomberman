@@ -8,6 +8,8 @@ using UnityEngine;
 public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
+    public const string PublicReleaseDate = "2026-11-29";
+    public const string PublicVersion = "1.8.0";
 
     [PostProcessBuild(1000)]
     public static void OnPostprocessBuild(BuildTarget target, string outputPath)
@@ -40,16 +42,62 @@ public static class ResponsiveWebGLPostprocessor
         const string oldCondition =
             "      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {";
         const string helpers = @"      // Bomberman responsive mobile canvas
-      // Resume Web Audio during the browser's real input event. Unity 2021 can
-      // otherwise report audio as enabled while the browser context is suspended.
-      function resumeBombermanWebAudio() {
+      // Resume Unity's own Web Audio context directly inside the trusted browser
+      // event. A SendMessage round-trip is too late for Safari/iOS and some Android
+      // browsers, even though Unity may still report SOUND ON.
+      function notifyBombermanAudio(methodName) {
         try {
           if (bombermanUnityInstance) {
-            bombermanUnityInstance.SendMessage(
-              'SoundManager', 'UnlockAudioFromBrowserGesture');
+            bombermanUnityInstance.SendMessage('SoundManager', methodName);
           }
         } catch (error) {
           // The Unity instance may still be loading; the next input retries.
+        }
+      }
+
+      function showBombermanAudioReady() {
+        var button = document.querySelector('#audio-unlock-button');
+        if (button) {
+          button.textContent = '🔊 音声 ON';
+          button.classList.add('audio-ready');
+          window.setTimeout(function() { button.classList.add('audio-hidden'); }, 1100);
+        }
+      }
+
+      function resumeBombermanWebAudio() {
+        var context = window.bombermanUnityAudioContext || null;
+        if (!context) {
+          notifyBombermanAudio('UnlockAudioFromBrowserGesture');
+          return;
+        }
+
+        var confirmReady = function() {
+          window.bombermanAudioContextState = context.state;
+          if (context.state === 'running') {
+            showBombermanAudioReady();
+            notifyBombermanAudio('ConfirmBrowserAudioRunning');
+          }
+        };
+
+        try {
+          // A one-sample silent source is required by older iOS WebKit versions.
+          var buffer = context.createBuffer(1, 1, context.sampleRate || 44100);
+          var source = context.createBufferSource();
+          source.buffer = buffer;
+          source.connect(context.destination);
+          source.start(0);
+
+          var pending = context.resume();
+          notifyBombermanAudio('UnlockAudioFromBrowserGesture');
+          if (pending && pending.then) {
+            pending.then(confirmReady).catch(function() {
+              window.bombermanAudioContextState = context.state;
+            });
+          } else {
+            confirmReady();
+          }
+        } catch (error) {
+          window.bombermanAudioContextState = context.state;
         }
       }
 
@@ -125,6 +173,15 @@ public static class ResponsiveWebGLPostprocessor
             html = html.Replace(instanceReady, instanceReady +
                 "\n          bombermanUnityInstance = unityInstance;");
         }
+
+        const string bodyClose = "</body>";
+        string publicInfo =
+            "    <div id=\"release-info\" aria-label=\"公開情報\">" +
+            "公開日: " + PublicReleaseDate + "<br>Version v" + PublicVersion + "</div>\n" +
+            "    <button id=\"audio-unlock-button\" type=\"button\">" +
+            "🔊 タップして音声を開始</button>\n" + bodyClose;
+        RequireContains(html, bodyClose, "body closing tag");
+        html = html.Replace(bodyClose, publicInfo);
         return html;
     }
 
@@ -152,6 +209,47 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
   width: 100% !important;
   height: 100% !important;
   touch-action: none;
+}
+#release-info {
+  position: fixed;
+  z-index: 20;
+  top: max(10px, env(safe-area-inset-top, 0px));
+  right: max(10px, env(safe-area-inset-right, 0px));
+  padding: 7px 10px;
+  border: 1px solid rgba(255,255,255,.28);
+  border-radius: 7px;
+  background: rgba(16,18,22,.86);
+  color: #fff;
+  font: 700 13px/1.35 sans-serif;
+  text-align: right;
+  pointer-events: none;
+}
+#audio-unlock-button {
+  position: fixed;
+  z-index: 25;
+  left: 50%;
+  top: max(12px, env(safe-area-inset-top, 0px));
+  transform: translateX(-50%);
+  min-width: 220px;
+  min-height: 48px;
+  padding: 8px 18px;
+  border: 2px solid #ffd74a;
+  border-radius: 24px;
+  background: rgba(18,20,24,.94);
+  color: #fff;
+  font: 800 16px/1 sans-serif;
+  cursor: pointer;
+  transition: opacity .25s ease, transform .25s ease;
+}
+#audio-unlock-button.audio-ready { border-color: #46e38c; }
+#audio-unlock-button.audio-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -12px);
+}
+@media (max-width: 700px) {
+  #release-info { font-size: 11px; padding: 5px 7px; }
+  #audio-unlock-button { min-width: 196px; min-height: 44px; font-size: 14px; }
 }
 ";
     }

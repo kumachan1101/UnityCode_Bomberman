@@ -182,7 +182,10 @@ public sealed class TouchGestureInputController : MonoBehaviour
         joystickController = joystick != null ? joystick.GetComponent<JoystickController>() : null;
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
-        SetGestureMode(Input.touchSupported);
+        // Full-screen invisible gestures were difficult to discover and made precise
+        // turns unreliable on phones. Use the visible joystick and bomb button by
+        // default; gesture mode remains available for tests or an optional setting.
+        SetGestureMode(false);
     }
 
     private void Update()

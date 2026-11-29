@@ -5,6 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
+using TMPro;
 
 public sealed class ReturnButtonProbe : ButtonClickScript
 {
@@ -83,6 +84,10 @@ public class ResponsiveGameUiControllerTests
                 Is.EqualTo(ResponsiveGameUiController.BombButtonSize), screenType.Name);
             Assert.That(joystick.anchoredPosition.x, Is.GreaterThan(0f), screenType.Name);
             Assert.That(bomb.anchoredPosition.x, Is.LessThan(0f), screenType.Name);
+            Assert.That(bomb.GetComponentInChildren<TMP_Text>(true).text,
+                Is.EqualTo("BOMB"), screenType.Name + " bomb label");
+            Assert.That(gestureInput.GestureModeEnabled, Is.False,
+                screenType.Name + " uses visible phone controls by default");
 
             gestureInput.SetGestureMode(true);
             Assert.That(joystick.GetComponent<CanvasGroup>().alpha, Is.Zero,
@@ -282,11 +287,18 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("orientationchange"));
         Assert.That(result, Does.Contain("window.visualViewport"));
         Assert.That(result, Does.Contain("resumeBombermanWebAudio"));
+        Assert.That(result, Does.Contain("window.bombermanUnityAudioContext"));
+        Assert.That(result, Does.Contain("context.resume()"));
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
+        Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
+        Assert.That(result, Does.Contain("audio-unlock-button"));
+        Assert.That(result, Does.Contain("公開日: 2026-11-29"));
+        Assert.That(result, Does.Contain("Version v1.8.0"));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));
+        Assert.That(css, Does.Contain("#audio-unlock-button"));
         Assert.That(ResponsiveWebGLPostprocessor.MakeIndexResponsive(result), Is.EqualTo(result));
         Assert.That(ResponsiveWebGLPostprocessor.MakeStyleResponsive(css), Is.EqualTo(css));
     }

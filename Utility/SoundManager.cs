@@ -28,11 +28,15 @@ public class SoundManager : MonoBehaviour
     private AudioSource explosionSource;
     private AudioSource impactSource;
     private AudioClip audioReadyClip;
+    private bool audioReadyFeedbackPlayed;
     private float nextDropBombTime;
     private float nextGetItemTime;
     private float nextExplosionTime;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")]
+    private static extern int BombermanExposeWebAudio();
+
     [DllImport("__Internal")]
     private static extern int BombermanResumeWebAudio();
 #endif
@@ -47,6 +51,7 @@ public class SoundManager : MonoBehaviour
     public int AudioUnlockCount { get; private set; }
     public int BrowserAudioGestureCount { get; private set; }
     public bool WebAudioContextRunning { get; private set; }
+    public bool AudioReadyFeedbackPlayed => audioReadyFeedbackPlayed;
     public bool IsAudioReady => audioSource != null &&
         explosionSource != null && impactSource != null &&
         sDropBomb != null && sGetItem != null && sExploison != null &&
@@ -72,6 +77,11 @@ public class SoundManager : MonoBehaviour
             // browser/Unity 2021 combination.
             audioReadyClip = sGetItem != null ? sGetItem : CreateAudioReadyClip();
             ApplySoundEnabled(PlayerPrefs.GetInt(SoundEnabledPreference, 1) != 0);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Publish Unity 2021's internal AudioContext while the game boots so
+            // the first browser tap can resume it without an asynchronous round-trip.
+            BombermanExposeWebAudio();
+#endif
         }
         else
         {
@@ -183,9 +193,18 @@ public class SoundManager : MonoBehaviour
         audioSource.mute = false;
         explosionSource.mute = false;
         impactSource.mute = false;
-        AudioUnlocked = true;
-        AudioUnlockCount++;
-        audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
+        if (!AudioUnlocked)
+        {
+            AudioUnlocked = true;
+            AudioUnlockCount++;
+        }
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // On mobile WebGL, wait until the page confirms that the browser promise
+        // from AudioContext.resume() has completed. Playing earlier is silently lost.
+        if (WebAudioContextRunning) PlayAudioReadyFeedback();
+#else
+        PlayAudioReadyFeedback();
+#endif
         return true;
     }
 
@@ -200,8 +219,29 @@ public class SoundManager : MonoBehaviour
         WebAudioContextRunning = true;
 #endif
         if (!AudioUnlocked) UnlockAudioFromUserGesture();
+        if (WebAudioContextRunning) PlayAudioReadyFeedback();
         Debug.Log("[BombermanAudio] Browser gesture received; running=" +
             WebAudioContextRunning + ", unlocked=" + AudioUnlocked);
+    }
+
+    // Called by the generated page after AudioContext.resume() resolves. Keeping
+    // this separate from the initial pointer notification prevents the first
+    // audible clip from being discarded on Safari/iOS.
+    public void ConfirmBrowserAudioRunning()
+    {
+        WebAudioContextRunning = true;
+        if (!AudioUnlocked) UnlockAudioFromUserGesture();
+        PlayAudioReadyFeedback();
+        Debug.Log("[BombermanAudio] Browser confirmed AudioContext=running; feedback=" +
+            audioReadyFeedbackPlayed);
+    }
+
+    private void PlayAudioReadyFeedback()
+    {
+        if (audioReadyFeedbackPlayed || !IsSoundEnabled || audioSource == null ||
+            audioReadyClip == null) return;
+        audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
+        audioReadyFeedbackPlayed = true;
     }
 
     private void OnApplicationFocus(bool hasFocus)

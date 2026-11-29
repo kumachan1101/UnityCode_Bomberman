@@ -575,6 +575,11 @@ public sealed class GameStatusAndAudioTests
         Assert.That(sound.AudioUnlockCount, Is.EqualTo(1));
         Assert.That(sound.BrowserAudioGestureCount, Is.EqualTo(1));
         Assert.That(sound.WebAudioContextRunning, Is.True);
+        Assert.That(sound.AudioReadyFeedbackPlayed, Is.True);
+        sound.ConfirmBrowserAudioRunning();
+        Assert.That(sound.AudioUnlockCount, Is.EqualTo(1),
+            "The async browser confirmation must not unlock or chime twice.");
+        Assert.That(sound.AudioReadyFeedbackPlayed, Is.True);
         Assert.That(sound.ExplosionLayerCount, Is.EqualTo(2));
         Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
             Is.GreaterThanOrEqualTo(3));
