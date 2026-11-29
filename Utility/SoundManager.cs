@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
@@ -31,6 +32,11 @@ public class SoundManager : MonoBehaviour
     private float nextGetItemTime;
     private float nextExplosionTime;
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")]
+    private static extern int BombermanResumeWebAudio();
+#endif
+
     public static SoundManager Instance => instance;
     public int PlayedEffectCount { get; private set; }
     public bool IsSoundEnabled { get; private set; }
@@ -39,6 +45,8 @@ public class SoundManager : MonoBehaviour
     public int ExplosionLayerCount => ExplosionImpactClip == null ? 1 : 2;
     public bool AudioUnlocked { get; private set; }
     public int AudioUnlockCount { get; private set; }
+    public int BrowserAudioGestureCount { get; private set; }
+    public bool WebAudioContextRunning { get; private set; }
     public bool IsAudioReady => audioSource != null &&
         explosionSource != null && impactSource != null &&
         sDropBomb != null && sGetItem != null && sExploison != null &&
@@ -59,7 +67,10 @@ public class SoundManager : MonoBehaviour
             explosionSource = CreateLayerSource("ExplosionBodyAudio");
             impactSource = CreateLayerSource("ExplosionImpactAudio");
             ExplosionImpactClip = CreateExplosionImpactClip();
-            audioReadyClip = CreateAudioReadyClip();
+            // Imported clips are decoded by Unity's WebGL audio backend. Prefer one for
+            // the unlock chime because runtime-created clips are not reliable in every
+            // browser/Unity 2021 combination.
+            audioReadyClip = sGetItem != null ? sGetItem : CreateAudioReadyClip();
             ApplySoundEnabled(PlayerPrefs.GetInt(SoundEnabledPreference, 1) != 0);
         }
         else
@@ -103,6 +114,7 @@ public class SoundManager : MonoBehaviour
         }
 
         if (clipToPlay == null || audioSource == null || !IsSoundEnabled) return false;
+        if (!AudioUnlocked) UnlockAudioFromUserGesture();
 
         float now = Time.unscaledTime;
         switch (effectName)
@@ -167,10 +179,36 @@ public class SoundManager : MonoBehaviour
         if (!IsSoundEnabled || audioSource == null || audioReadyClip == null) return false;
         AudioListener.pause = false;
         AudioListener.volume = 1f;
+        audioSource.enabled = true;
+        audioSource.mute = false;
+        explosionSource.mute = false;
+        impactSource.mute = false;
         AudioUnlocked = true;
         AudioUnlockCount++;
         audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
         return true;
+    }
+
+    // Called synchronously from the generated WebGL page's pointer/key handler.
+    // This keeps AudioContext.resume() inside the browser's trusted user gesture.
+    public void UnlockAudioFromBrowserGesture()
+    {
+        BrowserAudioGestureCount++;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebAudioContextRunning = BombermanResumeWebAudio() != 0;
+#else
+        WebAudioContextRunning = true;
+#endif
+        if (!AudioUnlocked) UnlockAudioFromUserGesture();
+        Debug.Log("[BombermanAudio] Browser gesture received; running=" +
+            WebAudioContextRunning + ", unlocked=" + AudioUnlocked);
+    }
+
+    private void OnApplicationFocus(bool hasFocus)
+    {
+        if (!hasFocus || !IsSoundEnabled) return;
+        AudioListener.pause = false;
+        AudioListener.volume = 1f;
     }
 
     private static AudioClip CreateAudioReadyClip()

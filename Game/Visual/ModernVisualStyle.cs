@@ -1099,20 +1099,18 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
 public sealed class ModernBlastAfterglow : MonoBehaviour
 {
-    public const float LifetimeSeconds = 3.6f;
-    public const float StrongHoldSeconds = 2.8f;
+    public const float LifetimeSeconds = 2.2f;
+    public const float StrongHoldSeconds = 0.35f;
 
     private Transform colorShell;
     private Transform colorRing;
+    private Transform smokePlume;
     private MeshRenderer shellRenderer;
     private MeshRenderer ringRenderer;
-    private Transform colorSlashHorizontal;
-    private Transform colorSlashVertical;
-    private MeshRenderer horizontalRenderer;
-    private MeshRenderer verticalRenderer;
+    private MeshRenderer smokeRenderer;
     private MaterialPropertyBlock shellProperties;
     private MaterialPropertyBlock ringProperties;
-    private MaterialPropertyBlock solidProperties;
+    private MaterialPropertyBlock smokeProperties;
     private float elapsed;
 
     public Color TeamColor { get; private set; }
@@ -1144,30 +1142,28 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
             Mathf.Lerp(0.42f, 1.24f, expansion),
             0.024f,
             Mathf.Lerp(0.42f, 1.24f, expansion));
-        float slashLength = Mathf.Lerp(0.76f, 1.04f, expansion) *
-            Mathf.Lerp(1f, 0.35f, 1f - fade);
-        colorSlashHorizontal.localScale = new Vector3(slashLength, 0.026f, 0.13f);
-        colorSlashVertical.localScale = new Vector3(0.13f, 0.026f, slashLength);
+        smokePlume.localPosition = Vector3.up * Mathf.Lerp(0.18f, 0.58f, expansion);
+        smokePlume.localScale = Vector3.one * Mathf.Lerp(0.24f, 0.86f, expansion);
 
         Color shellColor = TeamColor;
-        shellColor.a = fade * 0.54f;
+        shellColor.a = fade * 0.38f;
         Color ringColor = Color.Lerp(TeamColor, Color.white, 0.08f);
-        ringColor.a = fade * 0.92f;
+        ringColor.a = fade * 0.64f;
+        Color smokeColor = Color.Lerp(new Color(0.12f, 0.12f, 0.12f, 1f),
+            TeamColor, 0.18f);
+        smokeColor.a = fade * 0.34f;
         VisualMaterialFactory.SetParticleColor(shellProperties, shellColor);
         VisualMaterialFactory.SetParticleColor(ringProperties, ringColor);
-        solidProperties.SetColor("_Color", TeamColor);
-        solidProperties.SetColor("_BaseColor", TeamColor);
+        VisualMaterialFactory.SetParticleColor(smokeProperties, smokeColor);
         shellRenderer.SetPropertyBlock(shellProperties);
         ringRenderer.SetPropertyBlock(ringProperties);
-        horizontalRenderer.SetPropertyBlock(solidProperties);
-        verticalRenderer.SetPropertyBlock(solidProperties);
+        smokeRenderer.SetPropertyBlock(smokeProperties);
 
         if (normalized < 1f) return;
         IsVisible = false;
         shellRenderer.enabled = false;
         ringRenderer.enabled = false;
-        horizontalRenderer.enabled = false;
-        verticalRenderer.enabled = false;
+        smokeRenderer.enabled = false;
         if (Application.isPlaying) Destroy(gameObject);
     }
 
@@ -1181,7 +1177,7 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         TeamColor = teamColor;
         shellProperties = new MaterialPropertyBlock();
         ringProperties = new MaterialPropertyBlock();
-        solidProperties = new MaterialPropertyBlock();
+        smokeProperties = new MaterialPropertyBlock();
 
         GameObject shellObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         shellObject.name = "ColorShell";
@@ -1201,23 +1197,14 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         ringRenderer = ringObject.GetComponent<MeshRenderer>();
         ConfigureRenderer(ringRenderer);
 
-        GameObject horizontalObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        horizontalObject.name = "TeamColorSlashHorizontal";
-        horizontalObject.transform.SetParent(transform, false);
-        horizontalObject.transform.localPosition = Vector3.up * 0.052f;
-        DisableCollider(horizontalObject);
-        colorSlashHorizontal = horizontalObject.transform;
-        horizontalRenderer = horizontalObject.GetComponent<MeshRenderer>();
-        ConfigureSolidRenderer(horizontalRenderer);
-
-        GameObject verticalObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        verticalObject.name = "TeamColorSlashVertical";
-        verticalObject.transform.SetParent(transform, false);
-        verticalObject.transform.localPosition = Vector3.up * 0.054f;
-        DisableCollider(verticalObject);
-        colorSlashVertical = verticalObject.transform;
-        verticalRenderer = verticalObject.GetComponent<MeshRenderer>();
-        ConfigureSolidRenderer(verticalRenderer);
+        GameObject smokeObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        smokeObject.name = "SmokePlume";
+        smokeObject.transform.SetParent(transform, false);
+        smokeObject.transform.localPosition = Vector3.up * 0.18f;
+        DisableCollider(smokeObject);
+        smokePlume = smokeObject.transform;
+        smokeRenderer = smokeObject.GetComponent<MeshRenderer>();
+        ConfigureRenderer(smokeRenderer);
 
         IsVisible = true;
         Advance(0f);
@@ -1226,13 +1213,6 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
     private static void ConfigureRenderer(MeshRenderer target)
     {
         target.sharedMaterial = VisualMaterialFactory.TeamColorTransparent;
-        target.shadowCastingMode = ShadowCastingMode.Off;
-        target.receiveShadows = false;
-    }
-
-    private static void ConfigureSolidRenderer(MeshRenderer target)
-    {
-        target.sharedMaterial = VisualMaterialFactory.TeamColorOpaque;
         target.shadowCastingMode = ShadowCastingMode.Off;
         target.receiveShadows = false;
     }

@@ -281,6 +281,9 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("viewport-fit=cover"));
         Assert.That(result, Does.Contain("orientationchange"));
         Assert.That(result, Does.Contain("window.visualViewport"));
+        Assert.That(result, Does.Contain("resumeBombermanWebAudio"));
+        Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
+        Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));

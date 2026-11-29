@@ -171,8 +171,10 @@ public sealed class GameStatusHudController : MonoBehaviour
 
     public static string FormatStageTitle(string mode, int stage, int stageCount)
     {
-        return string.Format(CultureInfo.InvariantCulture, "STAGE {0}/{1}  •  {2}",
-            Mathf.Max(1, stage), Mathf.Max(1, stageCount), mode);
+        int visibleStage = Mathf.Max(1, stage);
+        string variation = StageVariationRules.GetProfile(visibleStage).DisplayName;
+        return string.Format(CultureInfo.InvariantCulture, "STAGE {0}/{1}  •  {2}  •  {3}",
+            visibleStage, Mathf.Max(1, stageCount), variation, mode);
     }
 
     private void BuildHud()

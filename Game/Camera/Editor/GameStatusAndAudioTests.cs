@@ -53,9 +53,9 @@ public sealed class GameStatusAndAudioTests
     public void StageTitleContainsNumberTotalAndModeName()
     {
         Assert.That(GameStatusHudController.FormatStageTitle("ONLINE TOWER", 3, 5),
-            Is.EqualTo("STAGE 3/5  •  ONLINE TOWER"));
+            Is.EqualTo("STAGE 3/5  •  CONVEYOR CROSS  •  ONLINE TOWER"));
         Assert.That(GameStatusHudController.FormatStageTitle("LOCAL BATTLE", 0, 0),
-            Is.EqualTo("STAGE 1/1  •  LOCAL BATTLE"));
+            Is.EqualTo("STAGE 1/1  •  CLASSIC  •  LOCAL BATTLE"));
     }
 
     [UnityTest]
@@ -166,12 +166,12 @@ public sealed class GameStatusAndAudioTests
         SetPrivateField(manager, "iStage", 1);
         hud.RefreshNow();
         Assert.That(hud.StageTextValue,
-            Is.EqualTo("STAGE 1/5  •  LOCAL BATTLE"));
+            Is.EqualTo("STAGE 1/5  •  CLASSIC  •  LOCAL BATTLE"));
 
         SetPrivateField(manager, "iStage", 2);
         hud.RefreshNow();
         Assert.That(hud.StageTextValue,
-            Is.EqualTo("STAGE 2/5  •  LOCAL BATTLE"));
+            Is.EqualTo("STAGE 2/5  •  CRATE RUSH  •  LOCAL BATTLE"));
 
         Object.Destroy(canvasObject);
         Object.Destroy(managerObject);
@@ -570,9 +570,11 @@ public sealed class GameStatusAndAudioTests
         Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.55f, 0.7f));
         Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.85f, 1f));
         Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.85f, 1f));
-        Assert.That(sound.UnlockAudioFromUserGesture(), Is.True);
+        sound.UnlockAudioFromBrowserGesture();
         Assert.That(sound.AudioUnlocked, Is.True);
         Assert.That(sound.AudioUnlockCount, Is.EqualTo(1));
+        Assert.That(sound.BrowserAudioGestureCount, Is.EqualTo(1));
+        Assert.That(sound.WebAudioContextRunning, Is.True);
         Assert.That(sound.ExplosionLayerCount, Is.EqualTo(2));
         Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
             Is.GreaterThanOrEqualTo(3));

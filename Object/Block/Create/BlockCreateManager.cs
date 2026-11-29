@@ -56,7 +56,7 @@ public abstract class BlockCreateManager : MonoBehaviourPunCallbacks
             return;
         }
 
-        AddBrokenBlock(5, CompleteBlockCreate);
+        AddBrokenBlock(GetStageProfile().BrokenBlockRandomRange, CompleteBlockCreate);
     }
 
     protected bool TryBeginBlockCreation()
@@ -105,7 +105,14 @@ public abstract class BlockCreateManager : MonoBehaviourPunCallbacks
 
     public void CreateBrokenBlock()
     {
-        AddBrokenBlock(5);
+        AddBrokenBlock(GetStageProfile().BrokenBlockRandomRange);
+    }
+
+    public StageVariationProfile GetStageProfile()
+    {
+        GameManager manager = FindObjectOfType<GameManager>();
+        int stage = manager != null ? manager.GetCurrentStage() : 1;
+        return StageVariationRules.GetProfile(stage);
     }
 
     public void AddBrokenBlock(int randomRangeMax)

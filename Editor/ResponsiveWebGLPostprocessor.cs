@@ -40,6 +40,27 @@ public static class ResponsiveWebGLPostprocessor
         const string oldCondition =
             "      if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {";
         const string helpers = @"      // Bomberman responsive mobile canvas
+      // Resume Web Audio during the browser's real input event. Unity 2021 can
+      // otherwise report audio as enabled while the browser context is suspended.
+      function resumeBombermanWebAudio() {
+        try {
+          if (bombermanUnityInstance) {
+            bombermanUnityInstance.SendMessage(
+              'SoundManager', 'UnlockAudioFromBrowserGesture');
+          }
+        } catch (error) {
+          // The Unity instance may still be loading; the next input retries.
+        }
+      }
+
+      window.addEventListener('pointerdown', resumeBombermanWebAudio, true);
+      window.addEventListener('keydown', resumeBombermanWebAudio, true);
+      window.addEventListener('touchstart', resumeBombermanWebAudio,
+        { capture: true, passive: true });
+      document.addEventListener('visibilitychange', function() {
+        if (!document.hidden) resumeBombermanWebAudio();
+      });
+
       function isMobileDevice() {
         return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) ||
           (navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches);
@@ -89,6 +110,21 @@ public static class ResponsiveWebGLPostprocessor
         html = html.Replace(
             "\n        unityShowBanner('WebGL builds are not supported on mobile devices.');",
             string.Empty);
+
+        const string warningBannerDeclaration =
+            "      var warningBanner = document.querySelector(\"#unity-warning\");";
+        if (html.Contains(warningBannerDeclaration))
+        {
+            html = html.Replace(warningBannerDeclaration,
+                warningBannerDeclaration + "\n      var bombermanUnityInstance = null;");
+        }
+
+        const string instanceReady = "        }).then((unityInstance) => {";
+        if (html.Contains(instanceReady))
+        {
+            html = html.Replace(instanceReady, instanceReady +
+                "\n          bombermanUnityInstance = unityInstance;");
+        }
         return html;
     }
 

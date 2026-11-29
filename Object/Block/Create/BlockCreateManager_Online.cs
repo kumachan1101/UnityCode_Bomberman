@@ -21,7 +21,7 @@ public class BlockCreateManager_Online : BlockCreateManager {
             return;
         }
 
-        AddBrokenBlock(5, () =>
+        AddBrokenBlock(GetStageProfile().BrokenBlockRandomRange, () =>
             photonView.RPC(nameof(CompleteBlockCreateForAll), RpcTarget.AllViaServer));
     }
 
