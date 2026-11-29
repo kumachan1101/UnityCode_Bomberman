@@ -101,8 +101,8 @@ public class ModernVisualStyleTests
             MaterialTypes.BomMaterial2, Color.black);
         ModernBlastAfterglow afterglow = ModernBlastAfterglow.Spawn(Vector3.zero, blue);
 
-        Assert.That(ModernBlastAfterglow.LifetimeSeconds, Is.GreaterThanOrEqualTo(2f));
-        Assert.That(ModernBlastAfterglow.StrongHoldSeconds, Is.GreaterThanOrEqualTo(1.5f));
+        Assert.That(ModernBlastAfterglow.LifetimeSeconds, Is.GreaterThanOrEqualTo(3.5f));
+        Assert.That(ModernBlastAfterglow.StrongHoldSeconds, Is.GreaterThanOrEqualTo(2.5f));
         Assert.That(afterglow.IsVisible, Is.True);
         Assert.That(afterglow.TeamColor.b, Is.GreaterThan(0.8f));
         Assert.That(afterglow.TeamColor.r, Is.LessThan(0.2f));
@@ -171,6 +171,8 @@ public class ModernVisualStyleTests
         Transform inlayTransform = territory.transform.Find("ModernGroundInlay");
         Assert.That(inlayTransform, Is.Not.Null);
         Assert.That(inlayTransform.localScale.y, Is.LessThan(0.03f));
+        Assert.That(inlayTransform.localScale.x, Is.GreaterThan(0.9f));
+        Assert.That(ModernGroundInlayVisual.ReadableAlpha, Is.GreaterThanOrEqualTo(0.6f));
         Assert.That(inlayTransform.GetComponent<Collider>().enabled, Is.False);
 
         Object.DestroyImmediate(territory);

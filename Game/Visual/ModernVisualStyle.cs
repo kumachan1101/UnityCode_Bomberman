@@ -1099,8 +1099,8 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
 public sealed class ModernBlastAfterglow : MonoBehaviour
 {
-    public const float LifetimeSeconds = 2.2f;
-    public const float StrongHoldSeconds = 1.6f;
+    public const float LifetimeSeconds = 3.6f;
+    public const float StrongHoldSeconds = 2.8f;
 
     private Transform colorShell;
     private Transform colorRing;
@@ -1246,6 +1246,8 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
 
 public sealed class ModernGroundInlayVisual : MonoBehaviour
 {
+    public const float ReadableAlpha = 0.68f;
+
     private static readonly Dictionary<string, Material> materialCache =
         new Dictionary<string, Material>();
 
@@ -1266,9 +1268,9 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         float pulse = 0.9f + Mathf.Sin(Time.unscaledTime * 2.4f + phase) * 0.1f;
         Color color = baseColor;
         color = displayColor;
-        color.a = 0.24f * pulse;
+        color.a = ReadableAlpha * pulse;
         propertyBlock.SetColor("_Color", color);
-        propertyBlock.SetColor("_EmissionColor", displayColor * Mathf.Lerp(0.06f, 0.1f, pulse));
+        propertyBlock.SetColor("_EmissionColor", displayColor * Mathf.Lerp(0.16f, 0.22f, pulse));
         inlayRenderer.SetPropertyBlock(propertyBlock);
     }
 
@@ -1284,7 +1286,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         Material sourceMaterial = sourceRenderer.sharedMaterial;
         inlayRenderer.sharedMaterial = GetInlayMaterial(sourceMaterial);
         baseColor = GetSourceColor(sourceMaterial);
-        displayColor = Color.Lerp(baseColor, new Color(0.15f, 0.18f, 0.17f, 1f), 0.22f);
+        displayColor = Color.Lerp(baseColor, Color.white, 0.06f);
         inlayRenderer.enabled = true;
         Update();
     }
@@ -1306,7 +1308,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         inlayObject.name = "ModernGroundInlay";
         inlayObject.transform.SetParent(transform, false);
         inlayObject.transform.localPosition = new Vector3(0f, 0.47f, 0f);
-        inlayObject.transform.localScale = new Vector3(0.84f, 0.018f, 0.84f);
+        inlayObject.transform.localScale = new Vector3(0.92f, 0.018f, 0.92f);
         Collider collider = inlayObject.GetComponent<Collider>();
         if (collider != null) collider.enabled = false;
         inlayRenderer = inlayObject.GetComponent<MeshRenderer>();
@@ -1332,7 +1334,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         if (materialCache.TryGetValue(key, out cached) && cached != null) return cached;
 
         cached = VisualMaterialFactory.CreateStandard("Modern Inlay " + sourceName,
-            new Color(color.r, color.g, color.b, 0.24f), 0.04f, 0.38f);
+            new Color(color.r, color.g, color.b, ReadableAlpha), 0.04f, 0.38f);
         cached.SetOverrideTag("RenderType", "Transparent");
         if (cached.HasProperty("_Mode")) cached.SetFloat("_Mode", 3f);
         if (cached.HasProperty("_SrcBlend"))
@@ -1347,7 +1349,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         if (cached.HasProperty("_EmissionColor"))
         {
             cached.EnableKeyword("_EMISSION");
-            cached.SetColor("_EmissionColor", color * 0.08f);
+            cached.SetColor("_EmissionColor", color * 0.18f);
         }
         materialCache[key] = cached;
         return cached;
