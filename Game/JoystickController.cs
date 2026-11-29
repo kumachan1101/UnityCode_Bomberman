@@ -5,8 +5,18 @@ public class JoystickController : MonoBehaviour
     public Joystick joystick;
 	private Vector3 moveVector;
     private bool gestureControlEnabled;
+    private RectTransform gestureHandle;
+    private Vector2 gestureHandleHome;
 
     public bool GestureControlEnabled { get { return gestureControlEnabled; } }
+
+    private void Awake()
+    {
+        Transform handle = transform.Find("Handle");
+        gestureHandle = handle as RectTransform;
+        if (gestureHandle != null)
+            gestureHandleHome = gestureHandle.anchoredPosition;
+    }
 
     void FixedUpdate()
     {
@@ -38,12 +48,25 @@ public class JoystickController : MonoBehaviour
     {
         gestureControlEnabled = enabled;
         moveVector = Vector3.zero;
+        UpdateGestureHandle(Vector2.zero);
     }
 
     public void SetGestureMoveVector(Vector2 direction)
     {
         if (!gestureControlEnabled) return;
         moveVector = new Vector3(direction.x, 0f, direction.y);
+        UpdateGestureHandle(direction);
+    }
+
+    private void UpdateGestureHandle(Vector2 direction)
+    {
+        if (gestureHandle == null) return;
+        RectTransform area = transform as RectTransform;
+        float radius = area != null
+            ? Mathf.Min(area.rect.width, area.rect.height) * 0.23f
+            : 48f;
+        gestureHandle.anchoredPosition = gestureHandleHome +
+            Vector2.ClampMagnitude(direction, 1f) * radius;
     }
 
 }

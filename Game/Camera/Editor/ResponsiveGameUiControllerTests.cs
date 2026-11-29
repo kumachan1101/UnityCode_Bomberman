@@ -102,6 +102,12 @@ public class ResponsiveGameUiControllerTests
                 screenType.Name + " gesture bomb stays visible");
             Assert.That(gestureBomb.interactable, Is.True,
                 screenType.Name + " bomb remains a real button");
+            RectTransform handle = joystick.Find("Handle") as RectTransform;
+            float handleHomeX = handle.anchoredPosition.x;
+            joystick.GetComponent<JoystickController>()
+                .SetGestureMoveVector(Vector2.right);
+            Assert.That(handle.anchoredPosition.x, Is.GreaterThan(handleHomeX),
+                screenType.Name + " joystick handle shows the accepted direction");
             Assert.That(joystick.gameObject.activeSelf, Is.True,
                 screenType.Name + " movement input remains connected");
             gestureInput.SetGestureMode(false);

@@ -256,9 +256,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
                     ignoredPointers.Add(pointerId);
                     return;
                 }
-                if (IsInsideJoystick(touch.position))
-                    movementOnlyPointers.Add(pointerId);
-                recognizer.PointerDown(pointerId, touch.position, Time.unscaledTime);
+                BeginPointer(pointerId, touch.position, Time.unscaledTime);
                 break;
             case TouchPhase.Moved:
             case TouchPhase.Stationary:
@@ -293,9 +291,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
                 ignoredPointers.Add(MousePointerId);
                 return;
             }
-            if (IsInsideJoystick(position))
-                movementOnlyPointers.Add(MousePointerId);
-            recognizer.PointerDown(MousePointerId, position, Time.unscaledTime);
+            BeginPointer(MousePointerId, position, Time.unscaledTime);
             return;
         }
 
@@ -320,6 +316,22 @@ public sealed class TouchGestureInputController : MonoBehaviour
     {
         if (joystickController != null)
             joystickController.SetGestureMoveVector(recognizer.Movement);
+    }
+
+    private void BeginPointer(int pointerId, Vector2 position, float time)
+    {
+        if (!IsInsideJoystick(position))
+        {
+            recognizer.PointerDown(pointerId, position, time);
+            return;
+        }
+
+        // A physical joystick reacts when its edge is pressed; it does not require
+        // the thumb to start exactly in the middle. Seed this gesture at the visual
+        // center so tap-and-hold and drag both produce an immediate direction.
+        movementOnlyPointers.Add(pointerId);
+        recognizer.PointerDown(pointerId, GetJoystickScreenCenter(), time);
+        recognizer.PointerMove(pointerId, position);
     }
 
     private void RequestDropBomb()
@@ -372,12 +384,22 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private bool IsInsideJoystick(Vector2 screenPosition)
     {
         if (joystickArea == null || !joystickArea.gameObject.activeInHierarchy) return false;
-        Canvas canvas = joystickArea.GetComponentInParent<Canvas>();
-        Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+        return RectTransformUtility.RectangleContainsScreenPoint(
+            joystickArea, screenPosition, GetJoystickEventCamera());
+    }
+
+    private Vector2 GetJoystickScreenCenter()
+    {
+        Vector3 worldCenter = joystickArea.TransformPoint(joystickArea.rect.center);
+        return RectTransformUtility.WorldToScreenPoint(GetJoystickEventCamera(), worldCenter);
+    }
+
+    private Camera GetJoystickEventCamera()
+    {
+        Canvas canvas = joystickArea != null ? joystickArea.GetComponentInParent<Canvas>() : null;
+        return canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
             ? canvas.worldCamera
             : null;
-        return RectTransformUtility.RectangleContainsScreenPoint(
-            joystickArea, screenPosition, camera);
     }
 
     private static void SetControlState(Transform control, bool visible, bool interactive)
