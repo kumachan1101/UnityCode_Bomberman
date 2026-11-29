@@ -6,13 +6,13 @@ using TMPro;
 public sealed class ResponsiveGameUiController : MonoBehaviour
 {
     public static readonly Vector2 ReferenceResolution = new Vector2(1280f, 720f);
-    public static readonly Vector2 BombButtonSize = new Vector2(208f, 208f);
-    public static readonly Vector2 MovementJoystickSize = new Vector2(224f, 224f);
+    public static readonly Vector2 BombButtonSize = new Vector2(196f, 196f);
+    public static readonly Vector2 MovementJoystickSize = new Vector2(212f, 212f);
     public static readonly Vector2 ReturnButtonSize = new Vector2(240f, 76f);
     public static readonly Vector2 PowerGaugeSize = new Vector2(300f, 42f);
 
     private const float Margin = 28f;
-    private const float BottomControlMargin = 30f;
+    private const float BottomControlMargin = 52f;
     private const float GaugeGap = 8f;
     private const float CompactLayoutWidth = 900f;
     private const float RefreshInterval = 0.25f;
@@ -134,14 +134,14 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         {
             Text bombLabel = bomb.GetComponentInChildren<Text>(true);
             if (bombLabel != null) bombLabel.text = "BOMB";
-            ConfigureLabel(bombLabel, 24, 56);
+            ConfigureLabel(bombLabel, 20, 44);
             TMP_Text bombTmpLabel = bomb.GetComponentInChildren<TMP_Text>(true);
             if (bombTmpLabel != null)
             {
                 bombTmpLabel.text = "BOMB";
                 bombTmpLabel.enableAutoSizing = true;
-                bombTmpLabel.fontSizeMin = 24f;
-                bombTmpLabel.fontSizeMax = 56f;
+                bombTmpLabel.fontSizeMin = 20f;
+                bombTmpLabel.fontSizeMax = 44f;
             }
         }
     }
