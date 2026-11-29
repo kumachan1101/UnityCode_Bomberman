@@ -1,6 +1,8 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
-public class JoystickController : MonoBehaviour
+public class JoystickController : MonoBehaviour, IPointerDownHandler,
+    IDragHandler, IPointerUpHandler
 {
     public Joystick joystick;
 	private Vector3 moveVector;
@@ -56,6 +58,38 @@ public class JoystickController : MonoBehaviour
         if (!gestureControlEnabled) return;
         moveVector = new Vector3(direction.x, 0f, direction.y);
         UpdateGestureHandle(direction);
+    }
+
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        UpdateFromUiPointer(eventData);
+    }
+
+    public void OnDrag(PointerEventData eventData)
+    {
+        UpdateFromUiPointer(eventData);
+    }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        if (gestureControlEnabled)
+            SetGestureMoveVector(Vector2.zero);
+    }
+
+    private void UpdateFromUiPointer(PointerEventData eventData)
+    {
+        if (!gestureControlEnabled || eventData == null) return;
+        RectTransform area = transform as RectTransform;
+        if (area == null) return;
+
+        Vector2 localPoint;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            area, eventData.position, eventData.pressEventCamera, out localPoint)) return;
+        float responseRadius = Mathf.Max(
+            Mathf.Min(area.rect.width, area.rect.height) * 0.34f, 1f);
+        Vector2 direction = Vector2.ClampMagnitude(
+            (localPoint - area.rect.center) / responseRadius, 1f);
+        SetGestureMoveVector(direction);
     }
 
     private void UpdateGestureHandle(Vector2 direction)

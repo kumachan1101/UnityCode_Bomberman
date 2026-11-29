@@ -94,10 +94,10 @@ public class ResponsiveGameUiControllerTests
             CanvasGroup gestureBomb = bomb.GetComponent<CanvasGroup>();
             Assert.That(gestureJoystick.alpha, Is.EqualTo(1f),
                 screenType.Name + " gesture joystick stays visible");
-            Assert.That(gestureJoystick.interactable, Is.False,
-                screenType.Name + " direct touch owns joystick drag");
-            Assert.That(gestureJoystick.blocksRaycasts, Is.False,
-                screenType.Name + " joystick cannot swallow WebGL touch events");
+            Assert.That(gestureJoystick.interactable, Is.True,
+                screenType.Name + " joystick accepts UI pointer events as a fallback");
+            Assert.That(gestureJoystick.blocksRaycasts, Is.True,
+                screenType.Name + " joystick receives browser drag events");
             Assert.That(gestureBomb.alpha, Is.EqualTo(1f),
                 screenType.Name + " gesture bomb stays visible");
             Assert.That(gestureBomb.interactable, Is.True,
@@ -108,6 +108,16 @@ public class ResponsiveGameUiControllerTests
                 .SetGestureMoveVector(Vector2.right);
             Assert.That(handle.anchoredPosition.x, Is.GreaterThan(handleHomeX),
                 screenType.Name + " joystick handle shows the accepted direction");
+            JoystickController pointerJoystick =
+                joystick.GetComponent<JoystickController>();
+            Vector2 rightEdge = RectTransformUtility.WorldToScreenPoint(null,
+                joystick.TransformPoint(joystick.rect.center + Vector2.right * 60f));
+            pointerJoystick.OnPointerDown(new UnityEngine.EventSystems.PointerEventData(null)
+            {
+                position = rightEdge
+            });
+            Assert.That(pointerJoystick.GetMoveVector().x, Is.GreaterThan(0.2f),
+                screenType.Name + " tap-and-hold on the right edge moves right");
             Assert.That(joystick.gameObject.activeSelf, Is.True,
                 screenType.Name + " movement input remains connected");
             gestureInput.SetGestureMode(false);

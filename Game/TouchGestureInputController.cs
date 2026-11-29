@@ -237,7 +237,10 @@ public sealed class TouchGestureInputController : MonoBehaviour
     public void SetGestureMode(bool enabled)
     {
         gestureModeEnabled = enabled;
-        SetControlState(transform.Find("JoystickPlayer"), true, !enabled);
+        // Keep the joystick raycastable as a second input path. Some WebGL
+        // browsers report UI pointer events more reliably than Input.touch, while
+        // others do the opposite; both paths write the same movement vector.
+        SetControlState(transform.Find("JoystickPlayer"), true, true);
         SetControlState(transform.Find("bom"), true, true);
 
         if (joystickController != null)
