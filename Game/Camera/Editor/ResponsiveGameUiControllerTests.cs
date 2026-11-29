@@ -301,7 +301,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
-        Assert.That(result, Does.Contain("公開日: 2026-11-29"));
+        Assert.That(result, Does.Contain("公開日: 2026-11-30"));
         Assert.That(result, Does.Contain("Version v1.8.1"));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
