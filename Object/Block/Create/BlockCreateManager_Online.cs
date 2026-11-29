@@ -6,6 +6,11 @@ public class BlockCreateManager_Online : BlockCreateManager {
     void Start()
     {
 		CreateFixedBlock();
+        // Conveyor layouts are deterministic from stage number and field size, so
+        // every client can create the same local trigger tiles without extra RPCs.
+        StageVariationDirector director = gameObject.GetComponent<StageVariationDirector>();
+        if (director == null) director = gameObject.AddComponent<StageVariationDirector>();
+        director.Apply(GetStageProfile(), GameManager.xmax, GameManager.zmax);
     }
 
     protected override void CreateBrokenBlockManager()
