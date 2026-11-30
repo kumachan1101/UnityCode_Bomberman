@@ -268,6 +268,12 @@ public class ResponsiveGameUiControllerTests
         Assert.That(browserGaugeWidth * ResponsiveGameUiController.PowerGaugeSize.y,
             Is.GreaterThanOrEqualTo(300f * 42f * 2f),
             "Each top-grid gauge keeps at least twice its former visible area.");
+        Vector2 crowdedGauge = ResponsiveGameUiController.CalculatePowerGaugeSize(
+            browserCanvas.x, 9);
+        Assert.That(crowdedGauge.x, Is.LessThan(browserGaugeWidth));
+        Assert.That(crowdedGauge.y,
+            Is.LessThan(ResponsiveGameUiController.PowerGaugeSize.y));
+        Assert.That(crowdedGauge.y, Is.GreaterThanOrEqualTo(42f));
         Assert.That(ResponsiveGameUiController.TopGaugeMargin + browserGaugeWidth,
             Is.LessThanOrEqualTo((browserCanvas.x - browserCenterWidth) * 0.5f -
                                  ResponsiveGameUiController.GaugeGap + 0.01f));
@@ -392,7 +398,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-12-01"));
-        Assert.That(result, Does.Contain("Version v1.9.4"));
+        Assert.That(result, Does.Contain("Version v1.9.5"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {

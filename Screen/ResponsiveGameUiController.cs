@@ -83,14 +83,16 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         Vector2 canvasSize = GetCanvasSize(canvasRect);
         float availableWidth = canvasSize.x - safe.x - safe.y;
         float topMargin = GetPowerGaugeTopMargin(availableWidth);
-        Vector2 gaugeSize = new Vector2(GetPowerGaugeWidth(availableWidth), PowerGaugeSize.y);
+        int gaugeCount = FindObjectsOfType<PowerGage_Slider>().Length;
+        Vector2 gaugeSize = CalculatePowerGaugeSize(availableWidth, gaugeCount);
+        float gaugeGap = gaugeCount > 8 ? 4f : GaugeGap;
         int position = Mathf.Max(0, gauge.GetPlayerPosition() - 1);
         bool towerMatch = FindObjectsOfType<PowerGage_Slider_Tower>().Length > 0;
         bool towerGauge = gauge is PowerGage_Slider_Tower;
         int column = towerMatch ? (towerGauge ? 1 : 0) : position % 2;
         int row = towerMatch ? position : position / 2;
         float vertical = safe.z + topMargin + gaugeSize.y * 0.5f +
-            row * (gaugeSize.y + GaugeGap);
+            row * (gaugeSize.y + gaugeGap);
         bool rightColumn = column == 1;
 
         slider.anchorMin = slider.anchorMax = rightColumn ? Vector2.one : new Vector2(0f, 1f);
@@ -263,6 +265,25 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         float twoColumnWidth = (availableWidth - TopCenterHudReservation -
             GaugeGap * 2f - TopGaugeMargin * 2f) * 0.5f;
         return Mathf.Clamp(twoColumnWidth, 150f, PowerGaugeSize.x);
+    }
+
+    public static Vector2 CalculatePowerGaugeSize(float availableWidth,
+        int gaugeCount)
+    {
+        float width = GetPowerGaugeWidth(availableWidth);
+        if (gaugeCount <= 8) return new Vector2(width, PowerGaugeSize.y);
+
+        int rows = Mathf.Max(5, Mathf.CeilToInt(gaugeCount * 0.5f));
+        const float crowdedCenterWidth = 320f;
+        const float crowdedGap = 4f;
+        const float crowdedTopBudget = 264f;
+        float crowdedWidth = (availableWidth - crowdedCenterWidth -
+            GaugeGap * 2f - TopGaugeMargin * 2f) * 0.5f;
+        width = Mathf.Clamp(Mathf.Min(width, crowdedWidth), 250f, PowerGaugeSize.x);
+        float height = (crowdedTopBudget - TopGaugeMargin -
+            crowdedGap * (rows - 1)) / rows;
+        height = Mathf.Clamp(height, 42f, 52f);
+        return new Vector2(width, height);
     }
 
     public static float CalculateTopCenterHudWidth(Vector2 canvasSize,

@@ -64,10 +64,12 @@ public class MainCameraControllerTests
     {
         Rect portraitDense = MainCameraController.CalculateStageOverviewViewport(0.7f, 8);
         Rect landscapeDense = MainCameraController.CalculateStageOverviewViewport(1.78f, 8);
+        Rect landscapeCrowded = MainCameraController.CalculateStageOverviewViewport(1.78f, 9);
         Rect landscapeSparse = MainCameraController.CalculateStageOverviewViewport(1.78f, 2);
 
         Assert.That(landscapeDense.height, Is.GreaterThan(portraitDense.height));
         Assert.That(landscapeSparse.height, Is.GreaterThan(landscapeDense.height));
+        Assert.That(landscapeDense.height, Is.GreaterThan(landscapeCrowded.height));
         Assert.That(landscapeDense.yMin, Is.LessThan(portraitDense.yMin));
         Assert.That(landscapeDense.yMax, Is.LessThanOrEqualTo(0.92f));
     }

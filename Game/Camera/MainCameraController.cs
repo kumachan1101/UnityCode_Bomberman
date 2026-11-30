@@ -268,7 +268,8 @@ public class MainCameraController : MonoBehaviour
         float safeAspect = Mathf.Max(0.2f, displayAspect);
         float bottom = safeAspect >= 1.45f ? 0.30f :
             safeAspect >= 1f ? 0.32f : 0.38f;
-        float top = gaugeCount <= 2 ? 0.88f :
+        float top = gaugeCount > 8 ? 0.74f :
+            gaugeCount <= 2 ? 0.88f :
             gaugeCount <= 4 ? 0.86f : 0.79f;
 
         // Landscape has spare horizontal space between the two gauge columns.
