@@ -2,6 +2,7 @@ using UnityEngine;
 using Photon.Pun;
 
 public class BlockCreateManager_Online : BlockCreateManager {
+    public const int OnlineHalfFieldSize = 12;
 
     void Start()
     {
@@ -37,7 +38,7 @@ public class BlockCreateManager_Online : BlockCreateManager {
     }
 
 	protected override void SetFieldRange(){
-		GameManager.SetFieldRange(10,10);
+		GameManager.SetFieldRange(OnlineHalfFieldSize, OnlineHalfFieldSize);
 	}
 
     protected override void InsObjMove_RPC(int x, int y, int z, Library_Base.Direction randomDirection){

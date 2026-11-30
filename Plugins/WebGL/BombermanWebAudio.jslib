@@ -38,5 +38,14 @@ mergeInto(LibraryManager.library, {
       publishState();
     }
     return context.state === 'running' ? 1 : 0;
+  },
+
+  BombermanPlayWebEffect: function (effectId, volumeScale) {
+    try {
+      if (typeof window.bombermanPlayWebEffect !== 'function') return 0;
+      return window.bombermanPlayWebEffect(effectId, volumeScale) ? 1 : 0;
+    } catch (error) {
+      return 0;
+    }
   }
 });

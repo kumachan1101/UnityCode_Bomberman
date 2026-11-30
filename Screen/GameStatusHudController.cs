@@ -60,6 +60,7 @@ public sealed class GameStatusHudController : MonoBehaviour
     public const float StatusPanelHeight = 156f;
     public const float StagePanelTopMargin = 28f;
     public const float StatusPanelBottomMargin = 20f;
+    public const float StatusPanelMaximumWidth = 760f;
     public const float PanelGap = 8f;
     private const float CellGap = 5f;
     private const int CoreCellCount = 4;
@@ -316,7 +317,7 @@ public sealed class GameStatusHudController : MonoBehaviour
               ResponsiveGameUiController.ReturnButtonSize.y + PanelGap +
               StagePanelHeight * 0.5f));
 
-        float statusWidth = Mathf.Min(760f, availableWidth);
+        float statusWidth = Mathf.Min(StatusPanelMaximumWidth, availableWidth);
         float statusHeight = StatusPanelHeight;
         statusPanel.anchorMin = statusPanel.anchorMax = new Vector2(0.5f, 0f);
         statusPanel.pivot = new Vector2(0.5f, 0.5f);

@@ -9,7 +9,13 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-11-30";
-    public const string PublicVersion = "1.8.3";
+    public const string PublicVersion = "1.9.0";
+    public static readonly string[] BrowserAudioFileNames =
+    {
+        "bomb_place_soft.wav",
+        "item_collect_soft.wav",
+        "explosion_soft.wav"
+    };
 
     [PostProcessBuild(1000)]
     public static void OnPostprocessBuild(BuildTarget target, string outputPath)
@@ -23,7 +29,23 @@ public static class ResponsiveWebGLPostprocessor
 
         File.WriteAllText(indexPath, MakeIndexResponsive(File.ReadAllText(indexPath)));
         File.WriteAllText(stylePath, MakeStyleResponsive(File.ReadAllText(stylePath)));
+        CopyBrowserAudioAssets(outputPath);
         Debug.Log("[ResponsiveWebGLPostprocessor] Added mobile resize, orientation and safe-area handling.");
+    }
+
+    private static void CopyBrowserAudioAssets(string outputPath)
+    {
+        string sourceDirectory = Path.Combine(Application.dataPath, "Scripts",
+            "Resources", "Audio");
+        string destinationDirectory = Path.Combine(outputPath, "Audio");
+        Directory.CreateDirectory(destinationDirectory);
+        foreach (string fileName in BrowserAudioFileNames)
+        {
+            string source = Path.Combine(sourceDirectory, fileName);
+            if (!File.Exists(source))
+                throw new FileNotFoundException("Browser audio asset is missing.", source);
+            File.Copy(source, Path.Combine(destinationDirectory, fileName), true);
+        }
     }
 
     public static string MakeIndexResponsive(string html)
@@ -46,6 +68,89 @@ public static class ResponsiveWebGLPostprocessor
       // event. A SendMessage round-trip is too late for Safari/iOS and some Android
       // browsers, even though Unity may still report SOUND ON.
       var bombermanAudioStartRequested = false;
+      var bombermanWebEffectFiles = {
+        0: 'Audio/bomb_place_soft.wav',
+        1: 'Audio/bomb_place_soft.wav',
+        2: 'Audio/item_collect_soft.wav',
+        3: 'Audio/explosion_soft.wav'
+      };
+      var bombermanWebEffectBuffers = {};
+      var bombermanWebEffectLoadPromise = null;
+      var bombermanBrowserReadyRequested = false;
+      var bombermanBrowserReadyPlayed = false;
+
+      function decodeBombermanAudio(context, data) {
+        return new Promise(function(resolve, reject) {
+          var settled = false;
+          var succeed = function(buffer) {
+            if (settled) return;
+            settled = true;
+            resolve(buffer);
+          };
+          var fail = function(error) {
+            if (settled) return;
+            settled = true;
+            reject(error);
+          };
+          var pending = context.decodeAudioData(data.slice(0), succeed, fail);
+          if (pending && pending.then) pending.then(succeed).catch(fail);
+        });
+      }
+
+      window.bombermanPlayWebEffect = function(effectId, volumeScale) {
+        var context = window.bombermanUnityAudioContext || null;
+        var buffer = bombermanWebEffectBuffers[effectId];
+        if (!context || context.state !== 'running' || !buffer) return false;
+        try {
+          var source = context.createBufferSource();
+          var gain = context.createGain();
+          source.buffer = buffer;
+          source.playbackRate.value = effectId === 1 ? 0.72 :
+            effectId === 3 ? 0.94 : 1;
+          gain.gain.value = Math.max(0, Math.min(1, volumeScale || 1));
+          source.connect(gain);
+          gain.connect(context.destination);
+          source.start(0);
+          return true;
+        } catch (error) {
+          return false;
+        }
+      };
+
+      function playBombermanBrowserReady() {
+        if (!bombermanBrowserReadyRequested || bombermanBrowserReadyPlayed) return;
+        if (window.bombermanPlayWebEffect(2, 0.34)) {
+          bombermanBrowserReadyPlayed = true;
+          console.log('[BombermanAudio] Browser WAV ready and audible');
+        }
+      }
+
+      function loadBombermanWebEffects(playReady) {
+        bombermanBrowserReadyRequested =
+          bombermanBrowserReadyRequested || !!playReady;
+        var context = window.bombermanUnityAudioContext || null;
+        if (!context) return;
+        if (!bombermanWebEffectLoadPromise) {
+          bombermanWebEffectLoadPromise = Promise.all(
+            Object.keys(bombermanWebEffectFiles).map(function(key) {
+              return fetch(bombermanWebEffectFiles[key])
+                .then(function(response) {
+                  if (!response.ok) throw new Error('audio HTTP ' + response.status);
+                  return response.arrayBuffer();
+                })
+                .then(function(data) { return decodeBombermanAudio(context, data); })
+                .then(function(buffer) { bombermanWebEffectBuffers[key] = buffer; });
+            })
+          ).then(function() {
+            console.log('[BombermanAudio] Browser WAV effects loaded');
+            playBombermanBrowserReady();
+          }).catch(function(error) {
+            console.warn('[BombermanAudio] Browser WAV load failed: ' + error);
+          });
+        } else {
+          bombermanWebEffectLoadPromise.then(playBombermanBrowserReady);
+        }
+      }
 
       function notifyBombermanAudio(methodName) {
         try {
@@ -78,11 +183,13 @@ public static class ResponsiveWebGLPostprocessor
           notifyBombermanAudio('UnlockAudioFromBrowserGesture');
           return;
         }
+        loadBombermanWebEffects(explicitStart);
 
         var confirmReady = function() {
           window.bombermanAudioContextState = context.state;
           if (context.state === 'running') {
             if (bombermanAudioStartRequested) showBombermanAudioReady();
+            playBombermanBrowserReady();
             notifyBombermanAudio('ConfirmBrowserAudioRunning');
           }
         };

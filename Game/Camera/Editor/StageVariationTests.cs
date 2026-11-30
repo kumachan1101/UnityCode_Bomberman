@@ -7,6 +7,23 @@ using Object = UnityEngine.Object;
 public class StageVariationTests
 {
     [Test]
+    public void DefaultBattleFieldsAreSpacious()
+    {
+        for (int index = 0; index < 100; index++)
+        {
+            int size = BlockCreateManager_Random.ChooseHalfFieldSize();
+            Assert.That(size, Is.InRange(
+                BlockCreateManager_Random.MinimumHalfFieldSize,
+                BlockCreateManager_Random.MaximumHalfFieldSizeExclusive - 1));
+        }
+
+        Assert.That(BlockCreateManager_Random.MinimumHalfFieldSize * 2,
+            Is.GreaterThanOrEqualTo(MainCameraController.OverviewFieldThreshold));
+        Assert.That(BlockCreateManager_Online.OnlineHalfFieldSize * 2,
+            Is.GreaterThanOrEqualTo(MainCameraController.OverviewFieldThreshold));
+    }
+
+    [Test]
     public void FiveStagesHaveDistinctRulesBeyondFieldSize()
     {
         StageVariationProfile[] profiles = Enumerable.Range(1, 5)

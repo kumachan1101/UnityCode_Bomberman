@@ -117,16 +117,16 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 		powerReadout = labelObject.GetComponent<Text>();
 		powerReadout.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
 		powerReadout.fontStyle = FontStyle.Bold;
-		powerReadout.fontSize = 20;
+		powerReadout.fontSize = 28;
 		powerReadout.alignment = TextAnchor.MiddleCenter;
 		powerReadout.color = Color.white;
 		powerReadout.raycastTarget = false;
 		powerReadout.resizeTextForBestFit = true;
-		powerReadout.resizeTextMinSize = 13;
-		powerReadout.resizeTextMaxSize = 22;
+		powerReadout.resizeTextMinSize = 18;
+		powerReadout.resizeTextMaxSize = 30;
 		Outline outline = labelObject.GetComponent<Outline>();
 		outline.effectColor = new Color(0f, 0f, 0f, 0.96f);
-		outline.effectDistance = new Vector2(1.6f, -1.6f);
+		outline.effectDistance = new Vector2(2.2f, -2.2f);
 	}
 
 	private Color GetColor(int value)

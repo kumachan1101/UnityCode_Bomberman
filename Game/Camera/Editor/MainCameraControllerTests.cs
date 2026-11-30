@@ -11,6 +11,8 @@ public class MainCameraControllerTests
 {
     private MainCameraController controller;
     private Camera camera;
+    private int originalXMax;
+    private int originalZMax;
 
     [UnitySetUp]
     public IEnumerator SetUp()
@@ -19,13 +21,36 @@ public class MainCameraControllerTests
         if (!Application.isPlaying)
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         yield return new EnterPlayMode();
+        originalXMax = GameManager.xmax;
+        originalZMax = GameManager.zmax;
+        GameManager.xmax = 20;
+        GameManager.zmax = 20;
         CreateCamera();
     }
 
     [UnityTearDown]
     public IEnumerator TearDown()
     {
+        GameManager.xmax = originalXMax;
+        GameManager.zmax = originalZMax;
         yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator WideStageKeepsEveryCornerVisibleWithoutFollowingThePlayer()
+    {
+        GameManager.xmax = 30;
+        GameManager.zmax = 24;
+        Player player = CreatePlayer<Player>(new Vector3(5f, 0.5f, 5f));
+        yield return null;
+
+        AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
+        Vector3 overview = camera.transform.position;
+        player.transform.position = new Vector3(24f, 0.5f, 18f);
+        StepFollow();
+
+        Assert.That(camera.transform.position, Is.EqualTo(overview));
+        AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
     }
 
     [UnityTest]
@@ -227,5 +252,19 @@ public class MainCameraControllerTests
         Assert.That(viewport.z, Is.GreaterThan(camera.nearClipPlane));
         Assert.That(viewport.x, Is.EqualTo(0.5f).Within(0.01f));
         Assert.That(viewport.y, Is.EqualTo(0.5f).Within(0.01f));
+    }
+
+    private void AssertWholeStageVisible(int xMax, int zMax)
+    {
+        foreach (float x in new[] { -1.5f, xMax + 0.5f })
+        {
+            foreach (float z in new[] { -1.5f, zMax + 0.5f })
+            {
+                Vector3 viewport = camera.WorldToViewportPoint(new Vector3(x, 2.5f, z));
+                Assert.That(viewport.z, Is.GreaterThan(camera.nearClipPlane));
+                Assert.That(viewport.x, Is.InRange(0f, 1f));
+                Assert.That(viewport.y, Is.InRange(0f, 1f));
+            }
+        }
     }
 }

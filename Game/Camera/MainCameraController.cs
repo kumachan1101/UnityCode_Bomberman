@@ -2,6 +2,20 @@ using Photon.Pun;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+public struct StageCameraPose
+{
+    public Vector3 Position { get; }
+    public Quaternion Rotation { get; }
+    public float FieldOfView { get; }
+
+    public StageCameraPose(Vector3 position, Quaternion rotation, float fieldOfView)
+    {
+        Position = position;
+        Rotation = rotation;
+        FieldOfView = fieldOfView;
+    }
+}
+
 [RequireComponent(typeof(Camera))]
 public class MainCameraController : MonoBehaviour
 {
@@ -11,6 +25,8 @@ public class MainCameraController : MonoBehaviour
     [SerializeField, Min(0f)] private float lookHeight = 0.5f;
     [SerializeField, Min(0.01f)] private float smoothTime = 0.15f;
     [SerializeField, Range(30f, 90f)] private float followFieldOfView = 60f;
+    [SerializeField, Range(40f, 80f)] private float stageOverviewFieldOfView = 58f;
+    [SerializeField, Range(50f, 85f)] private float stageOverviewPitch = 68f;
 
     private Camera followCamera;
     private Player_Base followTarget;
@@ -25,8 +41,13 @@ public class MainCameraController : MonoBehaviour
     private float impactShakeRemaining;
     private float impactShakeDuration;
     private float impactShakeMagnitude;
+    private int lastOverviewX = -1;
+    private int lastOverviewZ = -1;
+    private float lastOverviewAspect = -1f;
+    private bool isGameplayScene;
 
     private const float TargetSearchInterval = 0.5f;
+    public const int OverviewFieldThreshold = 24;
 
     public float ImpactShakeRemaining => impactShakeRemaining;
     public float ImpactShakeMagnitude => impactShakeMagnitude;
@@ -45,6 +66,7 @@ public class MainCameraController : MonoBehaviour
         overviewPosition = transform.position;
         overviewRotation = transform.rotation;
         overviewFieldOfView = followCamera.fieldOfView;
+        isGameplayScene = IsGameplayScene(SceneManager.GetActiveScene().name);
         SetBaseCameraPose(overviewPosition, overviewRotation);
 
         // Keep existing prefab references, but give automatic following sole control.
@@ -102,6 +124,11 @@ public class MainCameraController : MonoBehaviour
         nextTargetSearchTime = 0f;
         followPosition = player.transform.position + Vector3.up * lookHeight;
         followVelocity = Vector3.zero;
+        if (ShouldShowWholeStage(GameManager.xmax, GameManager.zmax))
+        {
+            ApplyStageOverview();
+            return;
+        }
         followCamera.fieldOfView = followFieldOfView;
         ApplyFollowPosition();
     }
@@ -120,6 +147,10 @@ public class MainCameraController : MonoBehaviour
         followTarget = null;
         nextTargetSearchTime = 0f;
         followVelocity = Vector3.zero;
+        isGameplayScene = IsGameplayScene(scene.name);
+        lastOverviewX = -1;
+        lastOverviewZ = -1;
+        lastOverviewAspect = -1f;
         SetBaseCameraPose(overviewPosition, overviewRotation);
         followCamera.fieldOfView = overviewFieldOfView;
         FindLocalPlayer();
@@ -133,6 +164,18 @@ public class MainCameraController : MonoBehaviour
 
     private void UpdateFollow(float deltaTime)
     {
+        if ((isGameplayScene || followTarget != null) &&
+            ShouldShowWholeStage(GameManager.xmax, GameManager.zmax))
+        {
+            float aspect = Mathf.Max(0.2f, followCamera.aspect);
+            if (lastOverviewX != GameManager.xmax || lastOverviewZ != GameManager.zmax ||
+                !Mathf.Approximately(lastOverviewAspect, aspect))
+            {
+                ApplyStageOverview();
+            }
+            return;
+        }
+
         if (followTarget == null)
         {
             if (Time.unscaledTime < nextTargetSearchTime) return;
@@ -171,6 +214,68 @@ public class MainCameraController : MonoBehaviour
         // Keep north fixed so movement controls do not rotate with the character.
         SetBaseCameraPose(followPosition + followOffset,
             Quaternion.LookRotation(-followOffset, Vector3.up));
+    }
+
+    private void ApplyStageOverview()
+    {
+        float aspect = Mathf.Max(0.2f, followCamera.aspect);
+        StageCameraPose pose = CalculateStageOverview(GameManager.xmax,
+            GameManager.zmax, aspect, stageOverviewFieldOfView, stageOverviewPitch);
+        followCamera.orthographic = false;
+        followCamera.fieldOfView = pose.FieldOfView;
+        followVelocity = Vector3.zero;
+        SetBaseCameraPose(pose.Position, pose.Rotation);
+        lastOverviewX = GameManager.xmax;
+        lastOverviewZ = GameManager.zmax;
+        lastOverviewAspect = aspect;
+    }
+
+    public static bool ShouldShowWholeStage(int xMax, int zMax)
+    {
+        return Mathf.Max(xMax, zMax) >= OverviewFieldThreshold;
+    }
+
+    public static StageCameraPose CalculateStageOverview(int xMax, int zMax,
+        float aspect, float fieldOfView = 58f, float pitch = 68f)
+    {
+        float safeAspect = Mathf.Max(0.2f, aspect);
+        float safeFov = Mathf.Clamp(fieldOfView, 40f, 80f);
+        Quaternion rotation = Quaternion.Euler(Mathf.Clamp(pitch, 50f, 85f), 0f, 0f);
+        Vector3 center = new Vector3((Mathf.Max(1, xMax) - 1f) * 0.5f, 0.8f,
+            (Mathf.Max(1, zMax) - 1f) * 0.5f);
+        float halfX = Mathf.Max(1f, xMax * 0.5f) + 2f;
+        float halfZ = Mathf.Max(1f, zMax * 0.5f) + 2f;
+        float tangentVertical = Mathf.Tan(safeFov * Mathf.Deg2Rad * 0.5f);
+        float tangentHorizontal = tangentVertical * safeAspect;
+        Quaternion inverse = Quaternion.Inverse(rotation);
+        float distance = 8f;
+
+        for (int xSign = -1; xSign <= 1; xSign += 2)
+        {
+            for (int zSign = -1; zSign <= 1; zSign += 2)
+            {
+                for (int heightIndex = 0; heightIndex < 2; heightIndex++)
+                {
+                    float height = heightIndex == 0 ? -0.8f : 3.2f;
+                    Vector3 relative = new Vector3(halfX * xSign, height,
+                        halfZ * zSign);
+                    Vector3 local = inverse * relative;
+                    distance = Mathf.Max(distance,
+                        Mathf.Abs(local.x) / tangentHorizontal - local.z,
+                        Mathf.Abs(local.y) / tangentVertical - local.z);
+                }
+            }
+        }
+
+        distance += 1.6f;
+        Vector3 position = center - rotation * Vector3.forward * distance;
+        return new StageCameraPose(position, rotation, safeFov);
+    }
+
+    private static bool IsGameplayScene(string sceneName)
+    {
+        return sceneName == "GameScene" || sceneName == "GameOnline" ||
+            sceneName == "GameTower" || sceneName == "GameTowerOnline";
     }
 
     private void SetBaseCameraPose(Vector3 position, Quaternion rotation)

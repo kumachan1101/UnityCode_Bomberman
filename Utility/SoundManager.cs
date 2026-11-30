@@ -42,6 +42,9 @@ public class SoundManager : MonoBehaviour
 
     [DllImport("__Internal")]
     private static extern int BombermanResumeWebAudio();
+
+    [DllImport("__Internal")]
+    private static extern int BombermanPlayWebEffect(int effectId, float volumeScale);
 #endif
 
     public static SoundManager Instance => instance;
@@ -160,7 +163,17 @@ public class SoundManager : MonoBehaviour
                 break;
         }
 
-        if (effectName == "EXPLOISON")
+        bool browserPlayed = false;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        browserPlayed = BombermanPlayWebEffect(GetBrowserEffectId(effectName),
+            volumeScale) != 0;
+#endif
+        if (browserPlayed)
+        {
+            // The browser-side decoded WAV path avoids Unity 2021 WebGL audio
+            // backends that report running while producing silence.
+        }
+        else if (effectName == "EXPLOISON")
         {
             PlayExplosionLayers(clipToPlay);
         }
@@ -170,6 +183,18 @@ public class SoundManager : MonoBehaviour
         }
         PlayedEffectCount++;
         return true;
+    }
+
+    private static int GetBrowserEffectId(string effectName)
+    {
+        switch (effectName)
+        {
+            case "DROPBOMB": return 0;
+            case "BLOCKPLACE": return 1;
+            case "GETITEM": return 2;
+            case "EXPLOISON": return 3;
+            default: return -1;
+        }
     }
 
     private void PlayExplosionLayers(AudioClip bodyClip)

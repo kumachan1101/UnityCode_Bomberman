@@ -181,6 +181,10 @@ public class ResponsiveGameUiControllerTests
             Is.EqualTo(ResponsiveGameUiController.PowerGaugeSize));
         Assert.That(playerGauge.anchoredPosition.x, Is.GreaterThan(0f));
         Assert.That(towerGauge.anchoredPosition.x, Is.LessThan(0f));
+        Assert.That(ResponsiveGameUiController.PowerGaugeSize.x *
+            ResponsiveGameUiController.PowerGaugeSize.y,
+            Is.GreaterThanOrEqualTo(300f * 42f * 2f),
+            "Power gauges should have at least twice their old visible area.");
     }
 
     [UnityTest]
@@ -227,6 +231,20 @@ public class ResponsiveGameUiControllerTests
         Assert.That(veryNarrowGaugeWidth,
             Is.LessThan(ResponsiveGameUiController.PowerGaugeSize.x));
         Assert.That(veryNarrowGaugeWidth * 2f + 64f, Is.LessThanOrEqualTo(500f));
+
+        Vector2 desktop = ResponsiveGameUiController.ReferenceResolution;
+        Vector4 noInsets = Vector4.zero;
+        Vector2 joystick = ResponsiveGameUiController.CalculateBottomCornerPosition(
+            desktop, ResponsiveGameUiController.MovementJoystickSize, noInsets, false);
+        Vector2 bombAnchored = ResponsiveGameUiController.CalculateBottomCornerPosition(
+            desktop, ResponsiveGameUiController.BombButtonSize, noInsets, true);
+        float statusLeft = (desktop.x - GameStatusHudController.StatusPanelMaximumWidth) * 0.5f;
+        float statusRight = desktop.x - statusLeft;
+        Assert.That(joystick.x + ResponsiveGameUiController.MovementJoystickSize.x * 0.5f,
+            Is.LessThanOrEqualTo(statusLeft), "Joystick must stay outside the status panel.");
+        float bombCenter = desktop.x + bombAnchored.x;
+        Assert.That(bombCenter - ResponsiveGameUiController.BombButtonSize.x * 0.5f,
+            Is.GreaterThanOrEqualTo(statusRight), "Bomb button must stay outside the status panel.");
     }
 
     [UnityTest]
@@ -327,11 +345,23 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
         Assert.That(result, Does.Contain("EnableAudioFromBrowserButton"));
         Assert.That(result, Does.Contain("bombermanAudioStartRequested"));
+        Assert.That(result, Does.Contain("bombermanPlayWebEffect"));
+        Assert.That(result, Does.Contain("Browser WAV effects loaded"));
+        Assert.That(result, Does.Contain("Audio/bomb_place_soft.wav"));
+        Assert.That(result, Does.Contain("Audio/item_collect_soft.wav"));
+        Assert.That(result, Does.Contain("Audio/explosion_soft.wav"));
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-11-30"));
-        Assert.That(result, Does.Contain("Version v1.8.3"));
+        Assert.That(result, Does.Contain("Version v1.9.0"));
+        Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
+            Is.EquivalentTo(new[]
+            {
+                "bomb_place_soft.wav",
+                "item_collect_soft.wav",
+                "explosion_soft.wav"
+            }));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));
