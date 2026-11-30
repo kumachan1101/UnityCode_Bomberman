@@ -44,10 +44,12 @@ public class MainCameraControllerTests
         Player player = CreatePlayer<Player>(new Vector3(5f, 0.5f, 5f));
         yield return null;
 
-        Assert.That(camera.rect, Is.EqualTo(MainCameraController.StageOverviewViewport),
-            "Wide stages must render in a HUD-safe middle lane.");
+        float displayAspect = Screen.width / (float)Mathf.Max(1, Screen.height);
+        Assert.That(camera.rect, Is.EqualTo(
+            MainCameraController.CalculateStageOverviewViewport(displayAspect, 0)),
+            "Wide stages must use the current screen orientation and HUD density.");
         Assert.That(camera.rect.yMin, Is.GreaterThanOrEqualTo(0.3f));
-        Assert.That(camera.rect.yMax, Is.LessThanOrEqualTo(0.82f));
+        Assert.That(camera.rect.yMax, Is.LessThanOrEqualTo(0.92f));
         AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
         Vector3 overview = camera.transform.position;
         player.transform.position = new Vector3(24f, 0.5f, 18f);
@@ -55,6 +57,19 @@ public class MainCameraControllerTests
 
         Assert.That(camera.transform.position, Is.EqualTo(overview));
         AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
+    }
+
+    [Test]
+    public void OverviewViewportExpandsForLandscapeAndSparseHud()
+    {
+        Rect portraitDense = MainCameraController.CalculateStageOverviewViewport(0.7f, 8);
+        Rect landscapeDense = MainCameraController.CalculateStageOverviewViewport(1.78f, 8);
+        Rect landscapeSparse = MainCameraController.CalculateStageOverviewViewport(1.78f, 2);
+
+        Assert.That(landscapeDense.height, Is.GreaterThan(portraitDense.height));
+        Assert.That(landscapeSparse.height, Is.GreaterThan(landscapeDense.height));
+        Assert.That(landscapeDense.yMin, Is.LessThan(portraitDense.yMin));
+        Assert.That(landscapeDense.yMax, Is.LessThanOrEqualTo(0.92f));
     }
 
     [UnityTest]

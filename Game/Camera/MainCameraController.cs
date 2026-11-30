@@ -44,15 +44,19 @@ public class MainCameraController : MonoBehaviour
     private int lastOverviewX = -1;
     private int lastOverviewZ = -1;
     private float lastOverviewAspect = -1f;
+    private float lastOverviewDisplayAspect = -1f;
+    private int lastOverviewGaugeCount = -1;
+    private float nextOverviewLayoutRefreshTime;
     private bool isGameplayScene;
     private Rect defaultViewportRect;
 
     private const float TargetSearchInterval = 0.5f;
+    private const float OverviewLayoutRefreshInterval = 0.25f;
     public const int OverviewFieldThreshold = 24;
     // Wide stages render only inside the middle gameplay lane. Power gauges and
     // stage information stay above it; item status and touch controls stay below.
     public static readonly Rect StageOverviewViewport =
-        new Rect(0f, 0.32f, 1f, 0.33f);
+        new Rect(0f, 0.32f, 1f, 0.48f);
 
     public float ImpactShakeRemaining => impactShakeRemaining;
     public float ImpactShakeMagnitude => impactShakeMagnitude;
@@ -158,6 +162,9 @@ public class MainCameraController : MonoBehaviour
         lastOverviewX = -1;
         lastOverviewZ = -1;
         lastOverviewAspect = -1f;
+        lastOverviewDisplayAspect = -1f;
+        lastOverviewGaugeCount = -1;
+        nextOverviewLayoutRefreshTime = 0f;
         SetBaseCameraPose(overviewPosition, overviewRotation);
         followCamera.fieldOfView = overviewFieldOfView;
         FindLocalPlayer();
@@ -174,12 +181,21 @@ public class MainCameraController : MonoBehaviour
         if ((isGameplayScene || followTarget != null) &&
             ShouldShowWholeStage(GameManager.xmax, GameManager.zmax))
         {
-            float aspect = Mathf.Max(0.2f, followCamera.aspect);
+            float displayAspect = Mathf.Max(0.2f,
+                Screen.width / (float)Mathf.Max(1, Screen.height));
+            bool refreshLayout = Time.unscaledTime >= nextOverviewLayoutRefreshTime;
+            int gaugeCount = refreshLayout
+                ? FindObjectsOfType<PowerGage_Slider>().Length
+                : lastOverviewGaugeCount;
             if (lastOverviewX != GameManager.xmax || lastOverviewZ != GameManager.zmax ||
-                !Mathf.Approximately(lastOverviewAspect, aspect))
+                !Mathf.Approximately(lastOverviewDisplayAspect, displayAspect) ||
+                (refreshLayout && gaugeCount != lastOverviewGaugeCount))
             {
                 ApplyStageOverview();
             }
+            if (refreshLayout)
+                nextOverviewLayoutRefreshTime = Time.unscaledTime +
+                    OverviewLayoutRefreshInterval;
             return;
         }
 
@@ -226,7 +242,10 @@ public class MainCameraController : MonoBehaviour
 
     private void ApplyStageOverview()
     {
-        followCamera.rect = StageOverviewViewport;
+        float displayAspect = Mathf.Max(0.2f,
+            Screen.width / (float)Mathf.Max(1, Screen.height));
+        int gaugeCount = FindObjectsOfType<PowerGage_Slider>().Length;
+        followCamera.rect = CalculateStageOverviewViewport(displayAspect, gaugeCount);
         float aspect = Mathf.Max(0.2f, followCamera.aspect);
         StageCameraPose pose = CalculateStageOverview(GameManager.xmax,
             GameManager.zmax, aspect, stageOverviewFieldOfView, stageOverviewPitch);
@@ -237,6 +256,31 @@ public class MainCameraController : MonoBehaviour
         lastOverviewX = GameManager.xmax;
         lastOverviewZ = GameManager.zmax;
         lastOverviewAspect = aspect;
+        lastOverviewDisplayAspect = displayAspect;
+        lastOverviewGaugeCount = gaugeCount;
+        nextOverviewLayoutRefreshTime = Time.unscaledTime +
+            OverviewLayoutRefreshInterval;
+    }
+
+    public static Rect CalculateStageOverviewViewport(float displayAspect,
+        int gaugeCount)
+    {
+        float safeAspect = Mathf.Max(0.2f, displayAspect);
+        float bottom = safeAspect >= 1.45f ? 0.30f :
+            safeAspect >= 1f ? 0.32f : 0.38f;
+        float top = gaugeCount <= 2 ? 0.88f :
+            gaugeCount <= 4 ? 0.86f :
+            gaugeCount <= 6 ? 0.83f : 0.80f;
+
+        // Landscape has spare horizontal space between the two gauge columns.
+        // Use it to make the whole field larger instead of preserving a fixed,
+        // overly short letterbox. Portrait keeps more room for touch controls.
+        if (safeAspect >= 1.65f) top += 0.04f;
+        else if (safeAspect >= 1.35f) top += 0.02f;
+        else if (safeAspect < 1f) top = Mathf.Min(top, 0.82f);
+
+        top = Mathf.Clamp(top, bottom + 0.34f, 0.92f);
+        return new Rect(0f, bottom, 1f, top - bottom);
     }
 
     public static bool ShouldShowWholeStage(int xMax, int zMax)
@@ -252,8 +296,11 @@ public class MainCameraController : MonoBehaviour
         Quaternion rotation = Quaternion.Euler(Mathf.Clamp(pitch, 50f, 85f), 0f, 0f);
         Vector3 center = new Vector3((Mathf.Max(1, xMax) - 1f) * 0.5f, 0.8f,
             (Mathf.Max(1, zMax) - 1f) * 0.5f);
-        float halfX = Mathf.Max(1f, xMax * 0.5f) + 2f;
-        float halfZ = Mathf.Max(1f, zMax * 0.5f) + 2f;
+        float stageScale = Mathf.InverseLerp(OverviewFieldThreshold, 30f,
+            Mathf.Max(xMax, zMax));
+        float framePadding = Mathf.Lerp(1.45f, 0.75f, stageScale);
+        float halfX = Mathf.Max(1f, xMax * 0.5f) + framePadding;
+        float halfZ = Mathf.Max(1f, zMax * 0.5f) + framePadding;
         float tangentVertical = Mathf.Tan(safeFov * Mathf.Deg2Rad * 0.5f);
         float tangentHorizontal = tangentVertical * safeAspect;
         Quaternion inverse = Quaternion.Inverse(rotation);
@@ -276,7 +323,7 @@ public class MainCameraController : MonoBehaviour
             }
         }
 
-        distance += 1.6f;
+        distance += Mathf.Lerp(1.15f, 0.65f, stageScale);
         Vector3 position = center - rotation * Vector3.forward * distance;
         return new StageCameraPose(position, rotation, safeFov);
     }

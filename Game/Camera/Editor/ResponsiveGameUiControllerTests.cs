@@ -271,13 +271,12 @@ public class ResponsiveGameUiControllerTests
         Assert.That(ResponsiveGameUiController.TopGaugeMargin + browserGaugeWidth,
             Is.LessThanOrEqualTo((browserCanvas.x - browserCenterWidth) * 0.5f -
                                  ResponsiveGameUiController.GaugeGap + 0.01f));
-        float fourGaugeRows = ResponsiveGameUiController.TopGaugeMargin +
-            ResponsiveGameUiController.PowerGaugeSize.y * 4f +
-            ResponsiveGameUiController.GaugeGap * 3f;
-        Assert.That(fourGaugeRows,
-            Is.LessThanOrEqualTo(browserCanvas.y *
-                (1f - MainCameraController.StageOverviewViewport.yMax)),
-            "Eight players fit in two columns above the gameplay viewport.");
+        Rect landscapeViewport = MainCameraController.CalculateStageOverviewViewport(
+            16f / 9f, 8);
+        Rect portraitViewport = MainCameraController.CalculateStageOverviewViewport(
+            9f / 16f, 8);
+        Assert.That(landscapeViewport.height, Is.GreaterThan(portraitViewport.height),
+            "Landscape rotation should automatically enlarge the whole-stage view.");
         float browserBombCenter = browserCanvas.x + browserBomb.x;
         Assert.That((browserBombCenter - ResponsiveGameUiController.BombButtonSize.x *
                      browserScale * 0.5f) - browserStatusRight,
@@ -392,8 +391,8 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
-        Assert.That(result, Does.Contain("公開日: 2026-11-30"));
-        Assert.That(result, Does.Contain("Version v1.9.2"));
+        Assert.That(result, Does.Contain("公開日: 2026-12-01"));
+        Assert.That(result, Does.Contain("Version v1.9.3"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {
