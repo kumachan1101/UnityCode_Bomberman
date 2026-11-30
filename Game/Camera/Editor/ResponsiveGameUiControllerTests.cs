@@ -245,6 +245,28 @@ public class ResponsiveGameUiControllerTests
         float bombCenter = desktop.x + bombAnchored.x;
         Assert.That(bombCenter - ResponsiveGameUiController.BombButtonSize.x * 0.5f,
             Is.GreaterThanOrEqualTo(statusRight), "Bomb button must stay outside the status panel.");
+
+        Vector2 browserCanvas = new Vector2(1089f, 847f);
+        Vector3 browserLane = ResponsiveGameUiController.CalculateStatusPanelLane(
+            browserCanvas, noInsets);
+        float browserScale = ResponsiveGameUiController.CalculateBottomControlScale(
+            browserCanvas, noInsets);
+        Vector2 browserJoystick = ResponsiveGameUiController.CalculateBottomCornerPosition(
+            browserCanvas, ResponsiveGameUiController.MovementJoystickSize * browserScale,
+            noInsets, false);
+        Vector2 browserBomb = ResponsiveGameUiController.CalculateBottomCornerPosition(
+            browserCanvas, ResponsiveGameUiController.BombButtonSize * browserScale,
+            noInsets, true);
+        float browserStatusLeft = browserLane.x - browserLane.z * 0.5f;
+        float browserStatusRight = browserLane.x + browserLane.z * 0.5f;
+        Assert.That(browserStatusLeft -
+            (browserJoystick.x + ResponsiveGameUiController.MovementJoystickSize.x *
+             browserScale * 0.5f),
+            Is.GreaterThanOrEqualTo(ResponsiveGameUiController.BottomLaneGap - 0.01f));
+        float browserBombCenter = browserCanvas.x + browserBomb.x;
+        Assert.That((browserBombCenter - ResponsiveGameUiController.BombButtonSize.x *
+                     browserScale * 0.5f) - browserStatusRight,
+            Is.GreaterThanOrEqualTo(ResponsiveGameUiController.BottomLaneGap - 0.01f));
     }
 
     [UnityTest]
@@ -341,6 +363,8 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("window.visualViewport"));
         Assert.That(result, Does.Contain("resumeBombermanWebAudio"));
         Assert.That(result, Does.Contain("window.bombermanUnityAudioContext"));
+        Assert.That(result, Does.Contain("bombermanEffectAudioContext"));
+        Assert.That(result, Does.Contain("new AudioContextClass()"));
         Assert.That(result, Does.Contain("context.resume()"));
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
         Assert.That(result, Does.Contain("EnableAudioFromBrowserButton"));
@@ -354,7 +378,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-11-30"));
-        Assert.That(result, Does.Contain("Version v1.9.0"));
+        Assert.That(result, Does.Contain("Version v1.9.1"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {

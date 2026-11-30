@@ -45,9 +45,14 @@ public class MainCameraController : MonoBehaviour
     private int lastOverviewZ = -1;
     private float lastOverviewAspect = -1f;
     private bool isGameplayScene;
+    private Rect defaultViewportRect;
 
     private const float TargetSearchInterval = 0.5f;
     public const int OverviewFieldThreshold = 24;
+    // Wide stages render only inside the middle gameplay lane. Power gauges and
+    // stage information stay above it; item status and touch controls stay below.
+    public static readonly Rect StageOverviewViewport =
+        new Rect(0f, 0.32f, 1f, 0.48f);
 
     public float ImpactShakeRemaining => impactShakeRemaining;
     public float ImpactShakeMagnitude => impactShakeMagnitude;
@@ -63,6 +68,7 @@ public class MainCameraController : MonoBehaviour
         instance = this;
         DontDestroyOnLoad(this.gameObject);
         followCamera = GetComponent<Camera>();
+        defaultViewportRect = followCamera.rect;
         overviewPosition = transform.position;
         overviewRotation = transform.rotation;
         overviewFieldOfView = followCamera.fieldOfView;
@@ -148,6 +154,7 @@ public class MainCameraController : MonoBehaviour
         nextTargetSearchTime = 0f;
         followVelocity = Vector3.zero;
         isGameplayScene = IsGameplayScene(scene.name);
+        followCamera.rect = defaultViewportRect;
         lastOverviewX = -1;
         lastOverviewZ = -1;
         lastOverviewAspect = -1f;
@@ -194,6 +201,7 @@ public class MainCameraController : MonoBehaviour
         }
 
         Vector3 targetPosition = followTarget.transform.position + Vector3.up * lookHeight;
+        followCamera.rect = defaultViewportRect;
         followPosition = Vector3.SmoothDamp(followPosition, targetPosition,
             ref followVelocity, smoothTime, Mathf.Infinity, deltaTime);
         ApplyFollowPosition();
@@ -218,6 +226,7 @@ public class MainCameraController : MonoBehaviour
 
     private void ApplyStageOverview()
     {
+        followCamera.rect = StageOverviewViewport;
         float aspect = Mathf.Max(0.2f, followCamera.aspect);
         StageCameraPose pose = CalculateStageOverview(GameManager.xmax,
             GameManager.zmax, aspect, stageOverviewFieldOfView, stageOverviewPitch);

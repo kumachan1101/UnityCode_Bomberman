@@ -317,13 +317,15 @@ public sealed class GameStatusHudController : MonoBehaviour
               ResponsiveGameUiController.ReturnButtonSize.y + PanelGap +
               StagePanelHeight * 0.5f));
 
-        float statusWidth = Mathf.Min(StatusPanelMaximumWidth, availableWidth);
+        Vector3 statusLane = ResponsiveGameUiController.CalculateStatusPanelLane(
+            canvasSize, safe);
+        float statusWidth = statusLane.z;
         float statusHeight = StatusPanelHeight;
         statusPanel.anchorMin = statusPanel.anchorMax = new Vector2(0.5f, 0f);
         statusPanel.pivot = new Vector2(0.5f, 0.5f);
         statusPanel.sizeDelta = new Vector2(statusWidth, statusHeight);
-        statusPanel.anchoredPosition = new Vector2((safe.x - safe.y) * 0.5f,
-            safe.w + StatusPanelBottomMargin + statusHeight * 0.5f);
+        statusPanel.anchoredPosition = new Vector2(
+            statusLane.x - canvasSize.x * 0.5f, statusLane.y);
 
         LayoutGroupLabel("CoreGroup", statusWidth, -3f);
         LayoutStatusRow(new[] { "Fire", "Bomb", "Move", "Kick" },

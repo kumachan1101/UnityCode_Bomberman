@@ -566,10 +566,11 @@ public sealed class GameStatusAndAudioTests
         AudioSource source = sound.GetComponent<AudioSource>();
         Assert.That(source, Is.Not.Null);
         Assert.That(source.volume, Is.EqualTo(SoundManager.MasterOutputVolume).Within(0.001f));
-        Assert.That(SoundManager.DropBombVolumeScale, Is.InRange(0.65f, 0.8f));
-        Assert.That(SoundManager.BlockPlaceVolumeScale, Is.InRange(0.35f, 0.55f));
-        Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.55f, 0.7f));
+        Assert.That(SoundManager.DropBombVolumeScale, Is.InRange(0.9f, 1f));
+        Assert.That(SoundManager.BlockPlaceVolumeScale, Is.InRange(0.7f, 0.85f));
+        Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.85f, 1f));
         Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.85f, 1f));
+        Assert.That(SoundManager.AudioReadyVolumeScale, Is.EqualTo(1f));
         Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.85f, 1f));
         sound.UnlockAudioFromBrowserGesture();
         Assert.That(sound.AudioUnlocked, Is.True);

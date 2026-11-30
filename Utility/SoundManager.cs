@@ -6,12 +6,12 @@ public class SoundManager : MonoBehaviour
 {
     public const string SoundEnabledPreference = "Bomberman.SoundEnabled";
     public const float MasterOutputVolume = 0.9f;
-    public const float DropBombVolumeScale = 0.72f;
-    public const float BlockPlaceVolumeScale = 0.46f;
-    public const float GetItemVolumeScale = 0.62f;
-    public const float ExplosionVolumeScale = 0.92f;
+    public const float DropBombVolumeScale = 0.95f;
+    public const float BlockPlaceVolumeScale = 0.74f;
+    public const float GetItemVolumeScale = 0.9f;
+    public const float ExplosionVolumeScale = 1f;
     public const float ExplosionImpactVolumeScale = 0.94f;
-    public const float AudioReadyVolumeScale = 0.34f;
+    public const float AudioReadyVolumeScale = 1f;
     public const float DropBombCooldownSeconds = 0.06f;
     public const float BlockPlaceCooldownSeconds = 0.055f;
     public const float GetItemCooldownSeconds = 0.08f;

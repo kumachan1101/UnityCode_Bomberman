@@ -14,8 +14,11 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     public static readonly Vector2 PowerGaugeSize = new Vector2(420f, 64f);
 
     private const float Margin = 28f;
-    private const float BottomControlHorizontalMargin = 12f;
+    public const float BottomControlHorizontalMargin = 12f;
     private const float BottomControlVerticalMargin = 34f;
+    public const float BottomLaneGap = 20f;
+    public const float MinimumStatusPanelWidth = 420f;
+    public const float MinimumControlScale = 0.62f;
     private const float GaugeGap = 8f;
     private const float CompactLayoutWidth = 900f;
     private const float RefreshInterval = 0.25f;
@@ -127,10 +130,13 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
 
         Vector4 safe = GetSafeInsets(canvasRect);
         Vector2 canvasSize = GetCanvasSize(canvasRect);
+        float controlScale = CalculateBottomControlScale(canvasSize, safe);
+        Vector2 joystickSize = MovementJoystickSize * controlScale;
+        Vector2 bombSize = BombButtonSize * controlScale;
         LayoutBottomCorner(transform.Find("JoystickPlayer") as RectTransform,
-            canvasSize, MovementJoystickSize, safe, false);
+            canvasSize, joystickSize, safe, false);
         LayoutBottomCorner(transform.Find("bom") as RectTransform,
-            canvasSize, BombButtonSize, safe, true);
+            canvasSize, bombSize, safe, true);
 
         Transform bomb = transform.Find("bom");
         if (bomb != null)
@@ -179,6 +185,38 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         x = Mathf.Clamp(x, halfWidth, Mathf.Max(halfWidth, canvasSize.x - halfWidth));
         y = Mathf.Clamp(y, halfHeight, Mathf.Max(halfHeight, canvasSize.y - halfHeight));
         return new Vector2(right ? x - canvasSize.x : x, y);
+    }
+
+    public static float CalculateBottomControlScale(Vector2 canvasSize,
+        Vector4 safeInsets)
+    {
+        float availableWidth = Mathf.Max(1f,
+            canvasSize.x - safeInsets.x - safeInsets.y);
+        float fixedSpace = BottomControlHorizontalMargin * 2f +
+            BottomLaneGap * 2f + MinimumStatusPanelWidth;
+        float scale = (availableWidth - fixedSpace) /
+            (MovementJoystickSize.x + BombButtonSize.x);
+        return Mathf.Clamp(scale, MinimumControlScale, 1f);
+    }
+
+    // x/y are the status panel's center in bottom-left Canvas coordinates.
+    // z is its width. The left/right limits are derived from the actual scaled
+    // controls, so browser aspect-ratio changes can never push the HUD over them.
+    public static Vector3 CalculateStatusPanelLane(Vector2 canvasSize,
+        Vector4 safeInsets)
+    {
+        float scale = CalculateBottomControlScale(canvasSize, safeInsets);
+        float left = safeInsets.x + BottomControlHorizontalMargin +
+            MovementJoystickSize.x * scale + BottomLaneGap;
+        float right = canvasSize.x - safeInsets.y - BottomControlHorizontalMargin -
+            BombButtonSize.x * scale - BottomLaneGap;
+        float laneWidth = Mathf.Max(1f, right - left);
+        float width = Mathf.Min(GameStatusHudController.StatusPanelMaximumWidth,
+            laneWidth);
+        return new Vector3((left + right) * 0.5f,
+            safeInsets.w + GameStatusHudController.StatusPanelBottomMargin +
+            GameStatusHudController.StatusPanelHeight * 0.5f,
+            width);
     }
 
     private static void LayoutReturnButton(Canvas canvas)

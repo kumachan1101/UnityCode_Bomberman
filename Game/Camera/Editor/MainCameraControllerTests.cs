@@ -44,6 +44,10 @@ public class MainCameraControllerTests
         Player player = CreatePlayer<Player>(new Vector3(5f, 0.5f, 5f));
         yield return null;
 
+        Assert.That(camera.rect, Is.EqualTo(MainCameraController.StageOverviewViewport),
+            "Wide stages must render in a HUD-safe middle lane.");
+        Assert.That(camera.rect.yMin, Is.GreaterThanOrEqualTo(0.3f));
+        Assert.That(camera.rect.yMax, Is.LessThanOrEqualTo(0.82f));
         AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
         Vector3 overview = camera.transform.position;
         player.transform.position = new Vector3(24f, 0.5f, 18f);
