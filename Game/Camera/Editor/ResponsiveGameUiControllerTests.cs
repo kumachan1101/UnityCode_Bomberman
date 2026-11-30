@@ -392,7 +392,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-12-01"));
-        Assert.That(result, Does.Contain("Version v1.9.3"));
+        Assert.That(result, Does.Contain("Version v1.9.4"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {

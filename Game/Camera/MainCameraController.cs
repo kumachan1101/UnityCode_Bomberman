@@ -269,8 +269,7 @@ public class MainCameraController : MonoBehaviour
         float bottom = safeAspect >= 1.45f ? 0.30f :
             safeAspect >= 1f ? 0.32f : 0.38f;
         float top = gaugeCount <= 2 ? 0.88f :
-            gaugeCount <= 4 ? 0.86f :
-            gaugeCount <= 6 ? 0.83f : 0.80f;
+            gaugeCount <= 4 ? 0.86f : 0.79f;
 
         // Landscape has spare horizontal space between the two gauge columns.
         // Use it to make the whole field larger instead of preserving a fixed,
@@ -298,7 +297,7 @@ public class MainCameraController : MonoBehaviour
             (Mathf.Max(1, zMax) - 1f) * 0.5f);
         float stageScale = Mathf.InverseLerp(OverviewFieldThreshold, 30f,
             Mathf.Max(xMax, zMax));
-        float framePadding = Mathf.Lerp(1.45f, 0.75f, stageScale);
+        float framePadding = Mathf.Lerp(1.45f, 1.05f, stageScale);
         float halfX = Mathf.Max(1f, xMax * 0.5f) + framePadding;
         float halfZ = Mathf.Max(1f, zMax * 0.5f) + framePadding;
         float tangentVertical = Mathf.Tan(safeFov * Mathf.Deg2Rad * 0.5f);
@@ -323,7 +322,7 @@ public class MainCameraController : MonoBehaviour
             }
         }
 
-        distance += Mathf.Lerp(1.15f, 0.65f, stageScale);
+        distance += Mathf.Lerp(1.15f, 0.85f, stageScale);
         Vector3 position = center - rotation * Vector3.forward * distance;
         return new StageCameraPose(position, rotation, safeFov);
     }
