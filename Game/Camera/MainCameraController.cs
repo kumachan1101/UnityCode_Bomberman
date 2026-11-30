@@ -52,7 +52,7 @@ public class MainCameraController : MonoBehaviour
     // Wide stages render only inside the middle gameplay lane. Power gauges and
     // stage information stay above it; item status and touch controls stay below.
     public static readonly Rect StageOverviewViewport =
-        new Rect(0f, 0.32f, 1f, 0.48f);
+        new Rect(0f, 0.32f, 1f, 0.33f);
 
     public float ImpactShakeRemaining => impactShakeRemaining;
     public float ImpactShakeMagnitude => impactShakeMagnitude;

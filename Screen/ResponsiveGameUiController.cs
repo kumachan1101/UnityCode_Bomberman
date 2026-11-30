@@ -19,7 +19,9 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     public const float BottomLaneGap = 20f;
     public const float MinimumStatusPanelWidth = 420f;
     public const float MinimumControlScale = 0.62f;
-    private const float GaugeGap = 8f;
+    public const float GaugeGap = 8f;
+    public const float TopGaugeMargin = 8f;
+    public const float TopCenterHudReservation = 240f;
     private const float CompactLayoutWidth = 900f;
     private const float RefreshInterval = 0.25f;
 
@@ -83,21 +85,19 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         float topMargin = GetPowerGaugeTopMargin(availableWidth);
         Vector2 gaugeSize = new Vector2(GetPowerGaugeWidth(availableWidth), PowerGaugeSize.y);
         int position = Mathf.Max(0, gauge.GetPlayerPosition() - 1);
-        int rowCapacity = Mathf.Max(1, Mathf.FloorToInt(
-            (canvasSize.y - safe.z - safe.w - topMargin - Margin) /
-            (PowerGaugeSize.y + GaugeGap)));
-        int row = position % rowCapacity;
-        int column = position / rowCapacity;
+        bool towerMatch = FindObjectsOfType<PowerGage_Slider_Tower>().Length > 0;
+        bool towerGauge = gauge is PowerGage_Slider_Tower;
+        int column = towerMatch ? (towerGauge ? 1 : 0) : position % 2;
+        int row = towerMatch ? position : position / 2;
         float vertical = safe.z + topMargin + gaugeSize.y * 0.5f +
             row * (gaugeSize.y + GaugeGap);
-        bool towerGauge = gauge is PowerGage_Slider_Tower;
+        bool rightColumn = column == 1;
 
-        slider.anchorMin = slider.anchorMax = towerGauge ? Vector2.one : new Vector2(0f, 1f);
+        slider.anchorMin = slider.anchorMax = rightColumn ? Vector2.one : new Vector2(0f, 1f);
         slider.pivot = new Vector2(0.5f, 0.5f);
         slider.sizeDelta = gaugeSize;
-        float horizontal = Margin + gaugeSize.x * 0.5f +
-            column * (gaugeSize.x + GaugeGap);
-        slider.anchoredPosition = towerGauge
+        float horizontal = TopGaugeMargin + gaugeSize.x * 0.5f;
+        slider.anchoredPosition = rightColumn
             ? new Vector2(-(safe.y + horizontal), -vertical)
             : new Vector2(safe.x + horizontal, -vertical);
     }
@@ -225,11 +225,15 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         RectTransform button = canvas.transform.Find("ReturnTitle") as RectTransform;
         if (canvasRect == null || button == null) return;
         Vector4 safe = GetSafeInsets(canvasRect);
+        Vector2 canvasSize = GetCanvasSize(canvasRect);
+        float centerWidth = CalculateTopCenterHudWidth(canvasSize, safe);
+        Vector2 buttonSize = new Vector2(
+            Mathf.Min(ReturnButtonSize.x, centerWidth), ReturnButtonSize.y);
         button.anchorMin = button.anchorMax = new Vector2(0.5f, 1f);
         button.pivot = new Vector2(0.5f, 0.5f);
-        button.sizeDelta = ReturnButtonSize;
+        button.sizeDelta = buttonSize;
         button.anchoredPosition = new Vector2(0f,
-            -(safe.z + Margin + ReturnButtonSize.y * 0.5f));
+            -(safe.z + Margin + buttonSize.y * 0.5f));
         ConfigureLabel(button.GetComponentInChildren<Text>(true), 20, 38);
     }
 
@@ -251,16 +255,24 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
 
     private static float GetPowerGaugeTopMargin(float availableWidth)
     {
-        if (availableWidth >= CompactLayoutWidth) return Margin;
-        return GameStatusHudController.StagePanelTopMargin + ReturnButtonSize.y +
-            GameStatusHudController.PanelGap + GameStatusHudController.StagePanelHeight +
-            GaugeGap;
+        return TopGaugeMargin;
     }
 
     private static float GetPowerGaugeWidth(float availableWidth)
     {
-        float twoColumnWidth = (availableWidth - Margin * 2f - GaugeGap) * 0.5f;
+        float twoColumnWidth = (availableWidth - TopCenterHudReservation -
+            GaugeGap * 2f - TopGaugeMargin * 2f) * 0.5f;
         return Mathf.Clamp(twoColumnWidth, 150f, PowerGaugeSize.x);
+    }
+
+    public static float CalculateTopCenterHudWidth(Vector2 canvasSize,
+        Vector4 safeInsets)
+    {
+        float availableWidth = Mathf.Max(1f,
+            canvasSize.x - safeInsets.x - safeInsets.y);
+        float gaugeWidth = GetPowerGaugeWidth(availableWidth);
+        return Mathf.Max(140f, availableWidth -
+            2f * (TopGaugeMargin + gaugeWidth + GaugeGap));
     }
 
     private static float GetTowerActionBottomMargin(float availableWidth)

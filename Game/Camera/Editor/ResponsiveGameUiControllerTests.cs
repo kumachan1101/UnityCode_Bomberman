@@ -214,11 +214,8 @@ public class ResponsiveGameUiControllerTests
         float wideGaugeTop = InvokePrivateLayoutMargin("GetPowerGaugeTopMargin", 1280f);
         float wideTowerBottom = InvokePrivateLayoutMargin("GetTowerActionBottomMargin", 1280f);
         float veryNarrowGaugeWidth = InvokePrivateLayoutMargin("GetPowerGaugeWidth", 500f);
-        Assert.That(compactGaugeTop, Is.GreaterThan(ResponsiveGameUiController.ReturnButtonSize.y));
-        Assert.That(compactGaugeTop, Is.GreaterThanOrEqualTo(
-            GameStatusHudController.StagePanelTopMargin +
-            ResponsiveGameUiController.ReturnButtonSize.y +
-            GameStatusHudController.PanelGap + GameStatusHudController.StagePanelHeight));
+        Assert.That(compactGaugeTop,
+            Is.EqualTo(ResponsiveGameUiController.TopGaugeMargin));
         Assert.That(compactTowerBottom,
             Is.GreaterThan(ResponsiveGameUiController.MovementJoystickSize.y));
         Assert.That(wideGaugeTop, Is.LessThan(ResponsiveGameUiController.ReturnButtonSize.y));
@@ -263,6 +260,24 @@ public class ResponsiveGameUiControllerTests
             (browserJoystick.x + ResponsiveGameUiController.MovementJoystickSize.x *
              browserScale * 0.5f),
             Is.GreaterThanOrEqualTo(ResponsiveGameUiController.BottomLaneGap - 0.01f));
+
+        float browserGaugeWidth = InvokePrivateLayoutMargin(
+            "GetPowerGaugeWidth", browserCanvas.x);
+        float browserCenterWidth = ResponsiveGameUiController.CalculateTopCenterHudWidth(
+            browserCanvas, noInsets);
+        Assert.That(browserGaugeWidth * ResponsiveGameUiController.PowerGaugeSize.y,
+            Is.GreaterThanOrEqualTo(300f * 42f * 2f),
+            "Each top-grid gauge keeps at least twice its former visible area.");
+        Assert.That(ResponsiveGameUiController.TopGaugeMargin + browserGaugeWidth,
+            Is.LessThanOrEqualTo((browserCanvas.x - browserCenterWidth) * 0.5f -
+                                 ResponsiveGameUiController.GaugeGap + 0.01f));
+        float fourGaugeRows = ResponsiveGameUiController.TopGaugeMargin +
+            ResponsiveGameUiController.PowerGaugeSize.y * 4f +
+            ResponsiveGameUiController.GaugeGap * 3f;
+        Assert.That(fourGaugeRows,
+            Is.LessThanOrEqualTo(browserCanvas.y *
+                (1f - MainCameraController.StageOverviewViewport.yMax)),
+            "Eight players fit in two columns above the gameplay viewport.");
         float browserBombCenter = browserCanvas.x + browserBomb.x;
         Assert.That((browserBombCenter - ResponsiveGameUiController.BombButtonSize.x *
                      browserScale * 0.5f) - browserStatusRight,
@@ -378,7 +393,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-11-30"));
-        Assert.That(result, Does.Contain("Version v1.9.1"));
+        Assert.That(result, Does.Contain("Version v1.9.2"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {

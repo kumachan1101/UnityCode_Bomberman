@@ -311,7 +311,10 @@ public sealed class GameStatusHudController : MonoBehaviour
 
         stagePanel.anchorMin = stagePanel.anchorMax = new Vector2(0.5f, 1f);
         stagePanel.pivot = new Vector2(0.5f, 0.5f);
-        stagePanel.sizeDelta = new Vector2(Mathf.Min(460f, availableWidth), StagePanelHeight);
+        float centerHudWidth = ResponsiveGameUiController.CalculateTopCenterHudWidth(
+            canvasSize, safe);
+        stagePanel.sizeDelta = new Vector2(
+            Mathf.Min(360f, centerHudWidth), StagePanelHeight);
         stagePanel.anchoredPosition = new Vector2((safe.x - safe.y) * 0.5f,
             -(safe.z + StagePanelTopMargin +
               ResponsiveGameUiController.ReturnButtonSize.y + PanelGap +
