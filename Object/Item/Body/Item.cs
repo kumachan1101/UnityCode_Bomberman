@@ -9,6 +9,7 @@ public abstract class Item : MonoBehaviour {
             GameObject soundObject = GameObject.Find("SoundManager");
             if (soundObject != null) soundManager = soundObject.GetComponent<SoundManager>();
         }
+        ModernVisualStyle.ApplyItem(gameObject);
     }
     void Start(){
     }

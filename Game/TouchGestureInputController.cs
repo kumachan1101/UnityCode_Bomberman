@@ -176,6 +176,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private TouchGestureRecognizer recognizer;
     private JoystickController joystickController;
     private DropBomBtn dropBomButton;
+    private BombButtonVisualFeedback bombFeedback;
     private RectTransform joystickArea;
     private bool gestureModeEnabled;
 
@@ -192,6 +193,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
         joystickArea = joystick as RectTransform;
         joystickController = joystick != null ? joystick.GetComponent<JoystickController>() : null;
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
+        bombFeedback = bomb != null ? bomb.GetComponent<BombButtonVisualFeedback>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
         // Unity 2021 WebGL does not consistently forward pointer-drag callbacks to
         // the legacy joystick. Use the direct pointer stream on every platform;
@@ -346,6 +348,12 @@ public sealed class TouchGestureInputController : MonoBehaviour
 
     private void RequestDropBomb()
     {
+        if (bombFeedback == null)
+        {
+            Transform bomb = transform.Find("bom");
+            if (bomb != null) bombFeedback = bomb.GetComponent<BombButtonVisualFeedback>();
+        }
+        if (bombFeedback != null) bombFeedback.ShowTap();
         if (dropBomButton != null) dropBomButton.PushButton();
     }
 

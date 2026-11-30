@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.EventSystems;
 
 [DisallowMultipleComponent]
 public sealed class ResponsiveGameUiController : MonoBehaviour
@@ -14,7 +15,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     public static readonly Vector2 PowerGaugeSize = new Vector2(420f, 64f);
 
     private const float Margin = 28f;
-    public const float BottomControlHorizontalMargin = 12f;
+    public const float BottomControlHorizontalMargin = 26f;
     private const float BottomControlVerticalMargin = 34f;
     public const float BottomLaneGap = 20f;
     public const float MinimumStatusPanelWidth = 420f;
@@ -84,15 +85,18 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         float availableWidth = canvasSize.x - safe.x - safe.y;
         float topMargin = GetPowerGaugeTopMargin(availableWidth);
         int gaugeCount = FindObjectsOfType<PowerGage_Slider>().Length;
-        Vector2 gaugeSize = CalculatePowerGaugeSize(availableWidth, gaugeCount);
+        Vector2 gaugeSlotSize = CalculatePowerGaugeSize(availableWidth, gaugeCount);
+        Vector2 gaugeSize = gauge.IsLocalGauge
+            ? gaugeSlotSize
+            : new Vector2(gaugeSlotSize.x * 0.78f, gaugeSlotSize.y * 0.82f);
         float gaugeGap = gaugeCount > 8 ? 4f : GaugeGap;
         int position = Mathf.Max(0, gauge.GetPlayerPosition() - 1);
         bool towerMatch = FindObjectsOfType<PowerGage_Slider_Tower>().Length > 0;
         bool towerGauge = gauge is PowerGage_Slider_Tower;
         int column = towerMatch ? (towerGauge ? 1 : 0) : position % 2;
         int row = towerMatch ? position : position / 2;
-        float vertical = safe.z + topMargin + gaugeSize.y * 0.5f +
-            row * (gaugeSize.y + gaugeGap);
+        float vertical = safe.z + topMargin + gaugeSlotSize.y * 0.5f +
+            row * (gaugeSlotSize.y + gaugeGap);
         bool rightColumn = column == 1;
 
         slider.anchorMin = slider.anchorMax = rightColumn ? Vector2.one : new Vector2(0f, 1f);
@@ -143,16 +147,31 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         Transform bomb = transform.Find("bom");
         if (bomb != null)
         {
+            Image bombImage = bomb.GetComponent<Image>();
+            if (bombImage == null) bombImage = bomb.GetComponentInChildren<Image>(true);
+            if (bombImage != null)
+                bombImage.color = new Color(0.94f, 0.16f, 0.055f, 0.96f);
+            BombButtonVisualFeedback feedback =
+                bomb.GetComponent<BombButtonVisualFeedback>();
+            if (feedback == null)
+                feedback = bomb.gameObject.AddComponent<BombButtonVisualFeedback>();
+            feedback.Configure(bombImage);
+
             Text bombLabel = bomb.GetComponentInChildren<Text>(true);
             if (bombLabel != null) bombLabel.text = "BOMB";
             ConfigureLabel(bombLabel, 20, 44);
+            ConfigureHighContrastLabel(bombLabel);
             TMP_Text bombTmpLabel = bomb.GetComponentInChildren<TMP_Text>(true);
             if (bombTmpLabel != null)
             {
                 bombTmpLabel.text = "BOMB";
+                bombTmpLabel.color = Color.white;
                 bombTmpLabel.enableAutoSizing = true;
                 bombTmpLabel.fontSizeMin = 20f;
                 bombTmpLabel.fontSizeMax = 44f;
+                bombTmpLabel.fontStyle = FontStyles.Bold;
+                bombTmpLabel.outlineColor = new Color32(52, 5, 0, 255);
+                bombTmpLabel.outlineWidth = 0.25f;
             }
         }
     }
@@ -236,7 +255,23 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         button.sizeDelta = buttonSize;
         button.anchoredPosition = new Vector2(0f,
             -(safe.z + Margin + buttonSize.y * 0.5f));
-        ConfigureLabel(button.GetComponentInChildren<Text>(true), 20, 38);
+        Image image = button.GetComponent<Image>();
+        if (image != null) image.color = new Color(0.055f, 0.16f, 0.3f, 0.96f);
+        Button uiButton = button.GetComponent<Button>();
+        if (uiButton != null && image != null)
+        {
+            uiButton.targetGraphic = image;
+            ColorBlock colors = uiButton.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1f, 0.78f, 0.32f, 1f);
+            colors.pressedColor = new Color(0.76f, 0.9f, 1f, 1f);
+            colors.selectedColor = colors.highlightedColor;
+            uiButton.colors = colors;
+        }
+        Text label = button.GetComponentInChildren<Text>(true);
+        if (label != null) label.text = "TITLE";
+        ConfigureLabel(label, 20, 38);
+        ConfigureHighContrastLabel(label);
     }
 
     private static void LayoutTowerActionButton(Canvas canvas)
@@ -313,6 +348,17 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         text.resizeTextMaxSize = maxSize;
     }
 
+    private static void ConfigureHighContrastLabel(Text text)
+    {
+        if (text == null) return;
+        text.color = Color.white;
+        text.fontStyle = FontStyle.Bold;
+        Outline outline = text.GetComponent<Outline>();
+        if (outline == null) outline = text.gameObject.AddComponent<Outline>();
+        outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
+        outline.effectDistance = new Vector2(2f, -2f);
+    }
+
     // x: left, y: right, z: top, w: bottom (all in Canvas units).
     private static Vector4 GetSafeInsets(RectTransform canvasRect)
     {
@@ -340,5 +386,78 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         Vector2 size = canvasRect.rect.size;
         if (size.x <= 0f || size.y <= 0f) return ReferenceResolution;
         return size;
+    }
+}
+
+[DisallowMultipleComponent]
+public sealed class BombButtonVisualFeedback : MonoBehaviour,
+    IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+{
+    private static readonly Color ReadyColor =
+        new Color(0.94f, 0.16f, 0.055f, 0.96f);
+    private static readonly Color PressedColor =
+        new Color(1f, 0.68f, 0.08f, 1f);
+
+    private Image image;
+    private Vector3 restScale = Vector3.one;
+    private float tapFeedbackUntil;
+    private bool configured;
+
+    private void Awake()
+    {
+        restScale = transform.localScale;
+        image = GetComponent<Image>();
+    }
+
+    public void Configure(Image targetImage)
+    {
+        if (targetImage != null) image = targetImage;
+        if (configured) return;
+        configured = true;
+        restScale = transform.localScale;
+        SetPressed(false);
+    }
+
+    public void ShowTap()
+    {
+        tapFeedbackUntil = Time.unscaledTime + 0.14f;
+        SetPressed(true);
+    }
+
+    private void Update()
+    {
+        if (tapFeedbackUntil > 0f && Time.unscaledTime >= tapFeedbackUntil)
+        {
+            tapFeedbackUntil = 0f;
+            SetPressed(false);
+        }
+    }
+
+    public void OnPointerDown(PointerEventData eventData)
+    {
+        tapFeedbackUntil = 0f;
+        SetPressed(true);
+    }
+
+    public void OnPointerUp(PointerEventData eventData)
+    {
+        SetPressed(false);
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        if (tapFeedbackUntil <= 0f) SetPressed(false);
+    }
+
+    private void OnDisable()
+    {
+        tapFeedbackUntil = 0f;
+        SetPressed(false);
+    }
+
+    private void SetPressed(bool pressed)
+    {
+        transform.localScale = restScale * (pressed ? 0.9f : 1f);
+        if (image != null) image.color = pressed ? PressedColor : ReadyColor;
     }
 }

@@ -16,8 +16,18 @@ public class Player_Base : MonoBehaviourPunCallbacks
    }    
     void Start ()
     {
+        ModernCharacterVisual visual = GetComponent<ModernCharacterVisual>();
+        if (visual != null) visual.SetLocalFocus(IsLocallyControlledPlayer());
         onPlayerAdded.Invoke(this);  // 自分が追加されたことを通知
 	}
+
+    private bool IsLocallyControlledPlayer()
+    {
+        if (this is Player) return true;
+        if (!(this is Player_Online) || this is Player_Online_Dummy) return false;
+        PhotonView view = GetComponent<PhotonView>();
+        return view != null && view.IsMine;
+    }
     public virtual void AddPlayerComponent(){}
 
 	public virtual void DestroySync(){

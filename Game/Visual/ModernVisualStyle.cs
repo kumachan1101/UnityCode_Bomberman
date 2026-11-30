@@ -154,6 +154,16 @@ public static class ModernVisualStyle
         return visual;
     }
 
+    public static ModernItemVisual ApplyItem(GameObject target)
+    {
+        if (target == null) return null;
+        ConfigureSceneLighting();
+        ModernItemVisual visual = target.GetComponent<ModernItemVisual>();
+        if (visual == null) visual = target.AddComponent<ModernItemVisual>();
+        visual.EnsureInitialized();
+        return visual;
+    }
+
     public static ModernExplosionBody ApplyExplosion(GameObject target)
     {
         if (target == null) return null;
@@ -668,8 +678,15 @@ public sealed class ModernBombVisual : MonoBehaviour
         root.transform.SetParent(transform, false);
         visualRoot = root.transform;
 
+        // The readable shell is deliberately a child visual. Enlarging the bomb's
+        // root would also enlarge its collider and change gameplay.
+        GameObject readableShell = CreatePrimitive("ReadableBombShell", PrimitiveType.Sphere,
+            new Vector3(0f, 0.08f, 0f), Vector3.one * 1.18f,
+            Quaternion.identity, GetShellMaterial());
+        shellRenderer = readableShell.GetComponent<Renderer>();
+
         GameObject teamBand = CreatePrimitive("TeamColorBand", PrimitiveType.Cylinder,
-            new Vector3(0f, 0.08f, 0f), new Vector3(0.54f, 0.038f, 0.54f),
+            new Vector3(0f, 0.08f, 0f), new Vector3(0.68f, 0.045f, 0.68f),
             Quaternion.identity, GetTeamBandMaterial());
         teamBandRenderer = teamBand.GetComponent<Renderer>();
         CreatePrimitive("MetalCollar", PrimitiveType.Cylinder, new Vector3(0f, 0.48f, 0f),
@@ -792,12 +809,18 @@ public sealed class ModernCharacterVisual : MonoBehaviour
     private Transform teamBeacon;
     private MeshRenderer teamBeaconRenderer;
     private MaterialPropertyBlock teamBeaconProperties;
+    private Transform localFocusIndicator;
+    private MeshRenderer localFocusRenderer;
+    private MaterialPropertyBlock localFocusProperties;
+    private bool localFocus;
     private bool initialized;
 
     public bool HasContactShadow => contactShadow != null;
     public bool HasTeamMarker => teamMarker != null;
     public bool HasTeamAccent => teamAccent != null;
     public bool HasTeamBeacon => teamBeacon != null;
+    public bool HasLocalFocusIndicator => localFocusIndicator != null &&
+        localFocusIndicator.gameObject.activeSelf;
     public Color TeamColor { get; private set; } = Color.white;
 
     private void Awake()
@@ -811,6 +834,16 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         RefreshNow();
     }
 
+    private void Update()
+    {
+        if (!localFocus || localFocusIndicator == null || teamMarker == null) return;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
+        teamMarker.localScale = Vector3.one * Mathf.Lerp(0.68f, 0.82f, pulse);
+        localFocusIndicator.localScale = Vector3.one * Mathf.Lerp(0.86f, 1.08f, pulse);
+        localFocusIndicator.localRotation = Quaternion.Euler(0f,
+            45f + Time.unscaledTime * 70f, 0f);
+    }
+
     public void EnsureInitialized()
     {
         if (initialized) return;
@@ -818,6 +851,7 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         teamMarkerProperties = new MaterialPropertyBlock();
         teamAccentProperties = new MaterialPropertyBlock();
         teamBeaconProperties = new MaterialPropertyBlock();
+        localFocusProperties = new MaterialPropertyBlock();
 
         GameObject shadowObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         shadowObject.name = "ModernContactShadow";
@@ -870,6 +904,30 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         teamBeaconRenderer.shadowCastingMode = ShadowCastingMode.Off;
         teamBeaconRenderer.receiveShadows = false;
         teamBeacon = beaconObject.transform;
+
+        GameObject focusObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        focusObject.name = "ModernLocalPlayerArrow";
+        focusObject.transform.SetParent(transform, false);
+        focusObject.transform.localPosition = new Vector3(0f, 1.95f, 0f);
+        focusObject.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+        focusObject.transform.localScale = new Vector3(0.26f, 0.1f, 0.26f);
+        Collider focusCollider = focusObject.GetComponent<Collider>();
+        if (focusCollider != null) focusCollider.enabled = false;
+        localFocusRenderer = focusObject.GetComponent<MeshRenderer>();
+        localFocusRenderer.sharedMaterial = VisualMaterialFactory.Additive;
+        localFocusRenderer.shadowCastingMode = ShadowCastingMode.Off;
+        localFocusRenderer.receiveShadows = false;
+        localFocusIndicator = focusObject.transform;
+        focusObject.SetActive(false);
+    }
+
+    public void SetLocalFocus(bool enabled)
+    {
+        EnsureInitialized();
+        localFocus = enabled;
+        if (localFocusIndicator != null) localFocusIndicator.gameObject.SetActive(enabled);
+        if (!enabled && teamMarker != null) teamMarker.localScale = Vector3.one * 0.54f;
+        RefreshNow();
     }
 
     public void RefreshNow()
@@ -888,6 +946,13 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         beaconColor.a = 0.96f;
         VisualMaterialFactory.SetParticleColor(teamBeaconProperties, beaconColor);
         teamBeaconRenderer.SetPropertyBlock(teamBeaconProperties);
+        if (localFocusRenderer != null)
+        {
+            Color focusColor = Color.Lerp(TeamColor, Color.white, 0.55f);
+            focusColor.a = 1f;
+            VisualMaterialFactory.SetParticleColor(localFocusProperties, focusColor);
+            localFocusRenderer.SetPropertyBlock(localFocusProperties);
+        }
         Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
         foreach (Renderer renderer in renderers)
         {
@@ -958,6 +1023,65 @@ public sealed class ModernCharacterVisual : MonoBehaviour
         }
         materialCache[key] = cached;
         return cached;
+    }
+}
+
+public sealed class ModernItemVisual : MonoBehaviour
+{
+    private Transform halo;
+    private Transform beacon;
+    private bool initialized;
+
+    public bool HasReadableHalo => halo != null;
+
+    private void Awake()
+    {
+        EnsureInitialized();
+    }
+
+    private void Update()
+    {
+        if (!initialized) return;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5.5f +
+            transform.position.x * 0.4f + transform.position.z * 0.25f);
+        halo.localScale = new Vector3(Mathf.Lerp(0.68f, 0.82f, pulse), 0.012f,
+            Mathf.Lerp(0.68f, 0.82f, pulse));
+        beacon.localPosition = new Vector3(0f, Mathf.Lerp(0.78f, 0.94f, pulse), 0f);
+        beacon.localScale = Vector3.one * Mathf.Lerp(0.11f, 0.18f, pulse);
+    }
+
+    public void EnsureInitialized()
+    {
+        if (initialized) return;
+        initialized = true;
+
+        GameObject haloObject = CreateMarker("ModernItemHalo", PrimitiveType.Cylinder,
+            new Vector3(0f, 0.035f, 0f), new Vector3(0.74f, 0.012f, 0.74f));
+        halo = haloObject.transform;
+        GameObject beaconObject = CreateMarker("ModernItemBeacon", PrimitiveType.Sphere,
+            new Vector3(0f, 0.86f, 0f), Vector3.one * 0.15f);
+        beacon = beaconObject.transform;
+    }
+
+    private GameObject CreateMarker(string markerName, PrimitiveType type,
+        Vector3 position, Vector3 scale)
+    {
+        GameObject marker = GameObject.CreatePrimitive(type);
+        marker.name = markerName;
+        marker.transform.SetParent(transform, false);
+        marker.transform.localPosition = position;
+        marker.transform.localScale = scale;
+        Collider markerCollider = marker.GetComponent<Collider>();
+        if (markerCollider != null) markerCollider.enabled = false;
+        Renderer renderer = marker.GetComponent<Renderer>();
+        renderer.sharedMaterial = VisualMaterialFactory.Additive;
+        MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        VisualMaterialFactory.SetParticleColor(properties,
+            new Color(0.18f, 0.92f, 1f, type == PrimitiveType.Cylinder ? 0.58f : 0.92f));
+        renderer.SetPropertyBlock(properties);
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        renderer.receiveShadows = false;
+        return marker;
     }
 }
 

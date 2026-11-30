@@ -86,6 +86,8 @@ public class ResponsiveGameUiControllerTests
             Assert.That(bomb.anchoredPosition.x, Is.LessThan(0f), screenType.Name);
             Assert.That(bomb.GetComponentInChildren<TMP_Text>(true).text,
                 Is.EqualTo("BOMB"), screenType.Name + " bomb label");
+            Assert.That(bomb.GetComponent<BombButtonVisualFeedback>(), Is.Not.Null,
+                screenType.Name + " bomb press feedback");
             Assert.That(gestureInput.GestureModeEnabled, Is.True,
                 screenType.Name + " uses reliable direct pointer input by default");
 
@@ -177,8 +179,10 @@ public class ResponsiveGameUiControllerTests
         Assert.That(towerGauge.anchorMin, Is.EqualTo(Vector2.one));
         Assert.That(playerGauge.sizeDelta,
             Is.EqualTo(ResponsiveGameUiController.PowerGaugeSize));
-        Assert.That(towerGauge.sizeDelta,
-            Is.EqualTo(ResponsiveGameUiController.PowerGaugeSize));
+        Assert.That(towerGauge.sizeDelta.x,
+            Is.EqualTo(ResponsiveGameUiController.PowerGaugeSize.x * 0.78f).Within(0.01f));
+        Assert.That(towerGauge.sizeDelta.y,
+            Is.EqualTo(ResponsiveGameUiController.PowerGaugeSize.y * 0.82f).Within(0.01f));
         Assert.That(playerGauge.anchoredPosition.x, Is.GreaterThan(0f));
         Assert.That(towerGauge.anchoredPosition.x, Is.LessThan(0f));
         Assert.That(ResponsiveGameUiController.PowerGaugeSize.x *
@@ -398,7 +402,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-12-01"));
-        Assert.That(result, Does.Contain("Version v1.9.5"));
+        Assert.That(result, Does.Contain("Version v1.10.0"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {

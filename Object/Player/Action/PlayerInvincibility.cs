@@ -138,7 +138,8 @@ public sealed class PlayerInvincibility : MonoBehaviour
             if (rendererComponent.transform.name == "ModernContactShadow" ||
                 rendererComponent.transform.name == "ModernTeamMarker" ||
                 rendererComponent.transform.name == "ModernTeamAccent" ||
-                rendererComponent.transform.name == "ModernTeamBeacon")
+                rendererComponent.transform.name == "ModernTeamBeacon" ||
+                rendererComponent.transform.name == "ModernLocalPlayerArrow")
                 continue;
             rendererStates.Add(new RendererState
             {

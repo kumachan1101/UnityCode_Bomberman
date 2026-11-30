@@ -57,6 +57,7 @@ public class ModernVisualStyleTests
         Assert.That(visual.TeamColor.r, Is.LessThan(0.2f));
         Assert.That(bomb.transform.Find("ModernBombVisual/FuseEmber"), Is.Not.Null);
         Assert.That(bomb.transform.Find("ModernBombVisual/TeamColorBand"), Is.Not.Null);
+        Assert.That(bomb.transform.Find("ModernBombVisual/ReadableBombShell"), Is.Not.Null);
         Assert.That(bomb.GetComponentsInChildren<Collider>(true).Count(collider => collider.enabled),
             Is.EqualTo(1), "Only the original gameplay collider may remain enabled.");
 
@@ -75,23 +76,44 @@ public class ModernVisualStyleTests
 
         ModernCharacterVisual visual = ModernVisualStyle.ApplyPlayer(character);
         visual.RefreshNow();
+        visual.SetLocalFocus(true);
 
         Assert.That(visual.HasContactShadow, Is.True);
         Assert.That(visual.HasTeamMarker, Is.True);
         Assert.That(visual.HasTeamAccent, Is.True);
         Assert.That(visual.HasTeamBeacon, Is.True);
+        Assert.That(visual.HasLocalFocusIndicator, Is.True);
         Assert.That(visual.TeamColor.b, Is.GreaterThan(0.8f));
         Assert.That(visual.TeamColor.r, Is.LessThan(0.2f));
         Assert.That(character.transform.Find("ModernContactShadow"), Is.Not.Null);
         Assert.That(character.transform.Find("ModernTeamMarker"), Is.Not.Null);
         Assert.That(character.transform.Find("ModernTeamAccent"), Is.Not.Null);
         Assert.That(character.transform.Find("ModernTeamBeacon"), Is.Not.Null);
+        Assert.That(character.transform.Find("ModernLocalPlayerArrow"), Is.Not.Null);
         Assert.That(body.GetComponent<Renderer>().sharedMaterial.shader.name,
             Does.Contain("Standard").Or.Contain("Diffuse"));
         Assert.That(body.GetComponent<Renderer>().sharedMaterial.color.b,
             Is.GreaterThan(body.GetComponent<Renderer>().sharedMaterial.color.r));
 
         Object.DestroyImmediate(character);
+    }
+
+    [Test]
+    public void ItemGetsLargeReadableHaloWithoutChangingItsCollider()
+    {
+        GameObject item = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Collider gameplayCollider = item.GetComponent<Collider>();
+
+        ModernItemVisual visual = ModernVisualStyle.ApplyItem(item);
+
+        Assert.That(visual.HasReadableHalo, Is.True);
+        Assert.That(item.transform.Find("ModernItemHalo"), Is.Not.Null);
+        Assert.That(item.transform.Find("ModernItemBeacon"), Is.Not.Null);
+        Assert.That(gameplayCollider.enabled, Is.True);
+        Assert.That(item.GetComponentsInChildren<Collider>(true)
+            .Count(collider => collider.enabled), Is.EqualTo(1));
+
+        Object.DestroyImmediate(item);
     }
 
     [Test]

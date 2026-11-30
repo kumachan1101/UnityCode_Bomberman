@@ -223,21 +223,21 @@ public sealed class GameStatusHudController : MonoBehaviour
 
         statusPanel = CreatePanel("ItemStatus", transform,
             new Color(0.025f, 0.035f, 0.055f, 0.82f));
-        CreateGroupLabel("CoreGroup", "COEXISTING  •  VALUE / LIMIT", font,
+        CreateGroupLabel("CoreGroup", "CORE POWER  •  CURRENT / LIMIT", font,
             new Color(0.35f, 0.86f, 1f, 1f));
-        CreateStatusCell("Fire", "BLAST RANGE", HudIcon.FireRange, font);
-        CreateStatusCell("Bomb", "BOMB COUNT", HudIcon.BombCount, font);
-        CreateStatusCell("Move", "MOVE SPEED", HudIcon.MoveSpeed, font);
+        CreateStatusCell("Fire", "BLAST", HudIcon.FireRange, font);
+        CreateStatusCell("Bomb", "BOMBS", HudIcon.BombCount, font);
+        CreateStatusCell("Move", "SPEED", HudIcon.MoveSpeed, font);
         CreateStatusCell("Kick", "KICK", HudIcon.Kick, font);
 
         CreateGroupLabel("AbilityGroup",
-            "TYPE/DROP: ONE PER GROUP  •  SHIELD/MAGNET: TIMED + COEXIST", font,
+            "SPECIAL ITEMS  •  ACTIVE EFFECTS", font,
             new Color(1f, 0.72f, 0.28f, 1f));
-        CreateStatusCell("BombType", "BOMB TYPE (ONE)", HudIcon.TypeNormal, font);
-        CreateStatusCell("DropMode", "DROP MODE (ONE)", HudIcon.ModeNormal, font);
-        CreateStatusCell("ThrowSpeed", "THROW SPEED", HudIcon.BombSpeed, font);
-        CreateStatusCell("Invincible", "GHOST SHIELD", HudIcon.Invincible, font);
-        CreateStatusCell("Magnet", "ITEM MAGNET", HudIcon.Magnet, font);
+        CreateStatusCell("BombType", "TYPE", HudIcon.TypeNormal, font);
+        CreateStatusCell("DropMode", "DROP", HudIcon.ModeNormal, font);
+        CreateStatusCell("ThrowSpeed", "THROW", HudIcon.BombSpeed, font);
+        CreateStatusCell("Invincible", "SHIELD", HudIcon.Invincible, font);
+        CreateStatusCell("Magnet", "MAGNET", HudIcon.Magnet, font);
 
         LayoutHud();
     }
@@ -255,15 +255,15 @@ public sealed class GameStatusHudController : MonoBehaviour
         icon.texture = GetIconTexture(iconType);
         icon.raycastTarget = false;
         RectTransform iconRect = icon.rectTransform;
-        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.18f, 0.5f);
-        iconRect.sizeDelta = new Vector2(36f, 36f);
+        iconRect.anchorMin = iconRect.anchorMax = new Vector2(0.2f, 0.5f);
+        iconRect.sizeDelta = new Vector2(42f, 42f);
 
         Text captionText = CreateText("Caption", cell, font, 12,
             TextAnchor.UpperCenter, FontStyle.Bold);
         captionText.text = caption;
         captionText.color = new Color(0.72f, 0.78f, 0.86f, 1f);
         RectTransform captionRect = captionText.rectTransform;
-        captionRect.anchorMin = new Vector2(0.38f, 0.48f);
+        captionRect.anchorMin = new Vector2(0.42f, 0.48f);
         captionRect.anchorMax = new Vector2(1f, 0.94f);
         captionRect.offsetMin = Vector2.zero;
         captionRect.offsetMax = new Vector2(-3f, 0f);
@@ -274,7 +274,7 @@ public sealed class GameStatusHudController : MonoBehaviour
         Text value = CreateText("Value", cell, font, 20,
             TextAnchor.MiddleCenter, FontStyle.Bold);
         RectTransform valueRect = value.rectTransform;
-        valueRect.anchorMin = new Vector2(0.38f, 0.02f);
+        valueRect.anchorMin = new Vector2(0.42f, 0.02f);
         valueRect.anchorMax = new Vector2(1f, 0.58f);
         valueRect.offsetMin = Vector2.zero;
         valueRect.offsetMax = new Vector2(-3f, 0f);

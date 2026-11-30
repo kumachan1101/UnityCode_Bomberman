@@ -30,6 +30,16 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 	public int GetPlayerPosition(){
 		return iPlayerCnt;
 	}
+	public bool IsLocalGauge
+	{
+		get
+		{
+			if (this is PowerGage_Slider_Tower) return false;
+			PhotonView view = GetComponent<PhotonView>();
+			if (view != null && view.ViewID != 0) return view.IsMine;
+			return iPlayerNo <= 1;
+		}
+	}
 
 
 	void Awake(){
@@ -69,11 +79,12 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 		}
 		EnsureReadout();
 		if (powerReadout == null) return;
-		string prefix = this is PowerGage_Slider_Tower ? "T" : "P";
+		string identity = this is PowerGage_Slider_Tower
+			? "T" + Mathf.Max(1, iPlayerNo)
+			: IsLocalGauge ? "YOU" : "P" + Mathf.Max(1, iPlayerNo);
 		int current = Mathf.Max(0, Mathf.CeilToInt(cSlider.value));
 		int maximum = Mathf.Max(1, Mathf.CeilToInt(cSlider.maxValue));
-		powerReadout.text = prefix + Mathf.Max(1, iPlayerNo) +
-			"  POWER  " + current + " / " + maximum;
+		powerReadout.text = identity + "  POWER  " + current + " / " + maximum;
 	}
 
 	public virtual void SetSliderPos(int iPlayerPos){
