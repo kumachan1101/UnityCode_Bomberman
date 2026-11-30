@@ -38,6 +38,21 @@ public sealed class TouchGestureInputControllerTests
     }
 
     [Test]
+    public void JoystickTouchRespondsBeforeTheGeneralDragThreshold()
+    {
+        TouchGestureRecognizer recognizer = CreateRecognizer();
+
+        recognizer.PointerDownForMovement(4, Vector2.zero, 1f);
+        recognizer.PointerMove(4, Vector2.right * 6f);
+
+        Assert.That(recognizer.IsMoving, Is.True);
+        Assert.That(recognizer.Movement.x, Is.GreaterThan(0.1f),
+            "The visible joystick must react to a short thumb movement immediately.");
+        Assert.That(recognizer.PointerUp(4, Vector2.right * 6f, 1.1f),
+            Is.EqualTo(TouchGestureResult.None));
+    }
+
+    [Test]
     public void SecondFingerCanTapBombWithoutStoppingMovement()
     {
         TouchGestureRecognizer recognizer = CreateRecognizer();

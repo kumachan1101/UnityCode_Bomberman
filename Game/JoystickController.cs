@@ -4,7 +4,11 @@ using UnityEngine.EventSystems;
 public class JoystickController : MonoBehaviour, IPointerDownHandler,
     IDragHandler, IPointerUpHandler
 {
+    public const float ResponseDeadZone = 0.08f;
+    public const float MinimumOutputMagnitude = 0.76f;
+
     private static JoystickController sharedUiPointerController;
+    private static JoystickController sharedGestureController;
     private static Vector3 sharedUiPointerMoveVector;
     private static Vector3 sharedGestureMoveVector;
 
@@ -23,7 +27,9 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         {
             return sharedUiPointerController != null
                 ? sharedUiPointerMoveVector
-                : sharedGestureMoveVector;
+                : sharedGestureController != null
+                    ? sharedGestureMoveVector
+                    : Vector3.zero;
         }
     }
 
@@ -41,6 +47,11 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         {
             sharedUiPointerController = null;
             sharedUiPointerMoveVector = Vector3.zero;
+        }
+        if (sharedGestureController == this)
+        {
+            sharedGestureController = null;
+            sharedGestureMoveVector = Vector3.zero;
         }
     }
 
@@ -63,7 +74,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         float x = joystick.Horizontal;
         float y = joystick.Vertical;
 
-        moveVector = new Vector3(x, 0, y);
+        Vector2 response = ShapeMovement(new Vector2(x, y));
+        moveVector = new Vector3(response.x, 0f, response.y);
     }
 
 	public Vector3 GetMoveVector(){
@@ -78,15 +90,29 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         moveVector = Vector3.zero;
         uiPointerMoveVector = Vector3.zero;
         uiPointerActive = false;
+        if (!enabled && sharedGestureController == this)
+        {
+            sharedGestureController = null;
+            sharedGestureMoveVector = Vector3.zero;
+        }
         UpdateGestureHandle(Vector2.zero);
     }
 
     public void SetGestureMoveVector(Vector2 direction)
     {
         if (!gestureControlEnabled) return;
-        moveVector = new Vector3(direction.x, 0f, direction.y);
-        if (sharedUiPointerController == null)
+        Vector2 response = ShapeMovement(direction);
+        moveVector = new Vector3(response.x, 0f, response.y);
+        if (moveVector.sqrMagnitude > Mathf.Epsilon)
+        {
+            sharedGestureController = this;
             sharedGestureMoveVector = moveVector;
+        }
+        else if (sharedGestureController == this)
+        {
+            sharedGestureController = null;
+            sharedGestureMoveVector = Vector3.zero;
+        }
         if (!uiPointerActive)
             UpdateGestureHandle(direction);
     }
@@ -131,10 +157,22 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         // browser can report both streams for one finger, and the raw stream may
         // briefly publish zero; the active joystick must win until pointer-up.
         uiPointerActive = true;
-        uiPointerMoveVector = new Vector3(direction.x, 0f, direction.y);
+        Vector2 response = ShapeMovement(direction);
+        uiPointerMoveVector = new Vector3(response.x, 0f, response.y);
         sharedUiPointerController = this;
         sharedUiPointerMoveVector = uiPointerMoveVector;
         UpdateGestureHandle(direction);
+    }
+
+    public static Vector2 ShapeMovement(Vector2 direction)
+    {
+        float magnitude = Mathf.Clamp01(direction.magnitude);
+        if (magnitude <= ResponseDeadZone) return Vector2.zero;
+
+        float range = Mathf.Max(1f - ResponseDeadZone, Mathf.Epsilon);
+        float normalized = Mathf.Clamp01((magnitude - ResponseDeadZone) / range);
+        float outputMagnitude = Mathf.Lerp(MinimumOutputMagnitude, 1f, normalized);
+        return direction.normalized * outputMagnitude;
     }
 
     private void UpdateGestureHandle(Vector2 direction)

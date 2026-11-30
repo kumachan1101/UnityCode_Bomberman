@@ -57,6 +57,13 @@ public sealed class TouchGestureRecognizer
         };
     }
 
+    public void PointerDownForMovement(int pointerId, Vector2 position, float time)
+    {
+        PointerDown(pointerId, position, time);
+        if (movementPointer == NoPointer)
+            movementPointer = pointerId;
+    }
+
     public void PointerMove(int pointerId, Vector2 position)
     {
         GestureState gesture;
@@ -128,7 +135,7 @@ public sealed class TouchGestureRecognizer
 
     private Vector2 CalculateMovement(Vector2 delta)
     {
-        float responseRadius = Mathf.Max(DragThreshold * 3f, 1f);
+        float responseRadius = Mathf.Max(DragThreshold * 2f, 1f);
         return Vector2.ClampMagnitude(delta / responseRadius, 1f);
     }
 
@@ -333,7 +340,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
         // the thumb to start exactly in the middle. Seed this gesture at the visual
         // center so tap-and-hold and drag both produce an immediate direction.
         movementOnlyPointers.Add(pointerId);
-        recognizer.PointerDown(pointerId, GetJoystickScreenCenter(), time);
+        recognizer.PointerDownForMovement(pointerId, GetJoystickScreenCenter(), time);
         recognizer.PointerMove(pointerId, position);
     }
 

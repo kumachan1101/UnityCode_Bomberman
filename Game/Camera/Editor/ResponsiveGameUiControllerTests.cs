@@ -102,6 +102,11 @@ public class ResponsiveGameUiControllerTests
                 screenType.Name + " gesture bomb stays visible");
             Assert.That(gestureBomb.interactable, Is.True,
                 screenType.Name + " bomb remains a real button");
+            Vector2 shortThumbResponse = JoystickController.ShapeMovement(
+                Vector2.right * 0.12f);
+            Assert.That(shortThumbResponse.magnitude,
+                Is.GreaterThanOrEqualTo(JoystickController.MinimumOutputMagnitude),
+                screenType.Name + " short thumb movement gets an immediate arcade response");
             RectTransform handle = joystick.Find("Handle") as RectTransform;
             float handleHomeX = handle.anchoredPosition.x;
             joystick.GetComponent<JoystickController>()
@@ -320,11 +325,13 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("window.bombermanUnityAudioContext"));
         Assert.That(result, Does.Contain("context.resume()"));
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
+        Assert.That(result, Does.Contain("EnableAudioFromBrowserButton"));
+        Assert.That(result, Does.Contain("bombermanAudioStartRequested"));
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-11-30"));
-        Assert.That(result, Does.Contain("Version v1.8.2"));
+        Assert.That(result, Does.Contain("Version v1.8.3"));
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));

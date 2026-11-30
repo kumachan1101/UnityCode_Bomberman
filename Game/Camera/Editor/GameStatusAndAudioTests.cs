@@ -609,9 +609,10 @@ public sealed class GameStatusAndAudioTests
         Assert.That(hud.AudioButtonText, Is.EqualTo("SOUND OFF"));
         Assert.That(PlayerPrefs.GetInt(SoundManager.SoundEnabledPreference), Is.EqualTo(0));
         Assert.That(sound.PlaySoundEffect("GETITEM"), Is.False);
-        Assert.That(sound.PlayedEffectCount, Is.EqualTo(before + 1));
+        Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeBlock + 1));
 
-        soundButton.onClick.Invoke();
+        sound.EnableAudioFromBrowserButton();
+        hud.RefreshNow();
         Assert.That(sound.IsSoundEnabled, Is.True);
         Assert.That(sound.GetComponent<AudioSource>().mute, Is.False);
         Assert.That(hud.AudioButtonText, Is.EqualTo("SOUND ON"));

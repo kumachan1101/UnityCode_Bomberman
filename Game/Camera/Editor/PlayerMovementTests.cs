@@ -197,11 +197,19 @@ public class PlayerMovementTests
             Assert.That(input.HasJoystickController, Is.True);
             Assert.That(input.IsInputActive(InputAction.Right), Is.True);
             Assert.That(input.IsInputActive(InputAction.Up), Is.True);
-            Assert.That(input.GetJoystickVector().x, Is.EqualTo(0.85f).Within(0.001f));
+            Assert.That(input.GetJoystickVector().x, Is.GreaterThan(0.85f),
+                "Arcade response shaping should make a deliberate thumb input immediate.");
+            Assert.That(input.GetJoystickVector().magnitude, Is.LessThanOrEqualTo(1.001f));
+
+            Object.DestroyImmediate(joystickObject);
+            joystickObject = null;
+            input.UpdateInput();
+            Assert.That(input.GetJoystickVector(), Is.EqualTo(Vector3.zero),
+                "Destroying an old Canvas must not leave a stale movement vector.");
         }
         finally
         {
-            Object.DestroyImmediate(joystickObject);
+            if (joystickObject != null) Object.DestroyImmediate(joystickObject);
         }
     }
 

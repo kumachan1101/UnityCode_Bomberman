@@ -239,6 +239,25 @@ public class SoundManager : MonoBehaviour
             WebAudioContextRunning + ", unlocked=" + AudioUnlocked);
     }
 
+    // The page-level "start audio" button is an explicit request to hear sound.
+    // Restore a previously persisted mute as well as resuming the browser context;
+    // otherwise the page can say audio is ON while every Unity AudioSource is muted.
+    public void EnableAudioFromBrowserButton()
+    {
+        ApplySoundEnabled(true);
+        PlayerPrefs.SetInt(SoundEnabledPreference, 1);
+        PlayerPrefs.Save();
+#if UNITY_WEBGL && !UNITY_EDITOR
+        WebAudioContextRunning = BombermanResumeWebAudio() != 0;
+#else
+        WebAudioContextRunning = true;
+#endif
+        UnlockAudioFromUserGesture();
+        if (WebAudioContextRunning) PlayAudioReadyFeedback();
+        Debug.Log("[BombermanAudio] Explicit audio start; enabled=" +
+            IsSoundEnabled + ", running=" + WebAudioContextRunning);
+    }
+
     // Called by the generated page after AudioContext.resume() resolves. Keeping
     // this separate from the initial pointer notification prevents the first
     // audible clip from being discarded on Safari/iOS.

@@ -9,7 +9,7 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-11-30";
-    public const string PublicVersion = "1.8.2";
+    public const string PublicVersion = "1.8.3";
 
     [PostProcessBuild(1000)]
     public static void OnPostprocessBuild(BuildTarget target, string outputPath)
@@ -45,6 +45,8 @@ public static class ResponsiveWebGLPostprocessor
       // Resume Unity's own Web Audio context directly inside the trusted browser
       // event. A SendMessage round-trip is too late for Safari/iOS and some Android
       // browsers, even though Unity may still report SOUND ON.
+      var bombermanAudioStartRequested = false;
+
       function notifyBombermanAudio(methodName) {
         try {
           if (bombermanUnityInstance) {
@@ -64,7 +66,13 @@ public static class ResponsiveWebGLPostprocessor
         }
       }
 
-      function resumeBombermanWebAudio() {
+      function resumeBombermanWebAudio(event) {
+        var explicitStart = event && event.target &&
+          event.target.id === 'audio-unlock-button';
+        if (explicitStart) {
+          bombermanAudioStartRequested = true;
+          notifyBombermanAudio('EnableAudioFromBrowserButton');
+        }
         var context = window.bombermanUnityAudioContext || null;
         if (!context) {
           notifyBombermanAudio('UnlockAudioFromBrowserGesture');
@@ -74,7 +82,7 @@ public static class ResponsiveWebGLPostprocessor
         var confirmReady = function() {
           window.bombermanAudioContextState = context.state;
           if (context.state === 'running') {
-            showBombermanAudioReady();
+            if (bombermanAudioStartRequested) showBombermanAudioReady();
             notifyBombermanAudio('ConfirmBrowserAudioRunning');
           }
         };
