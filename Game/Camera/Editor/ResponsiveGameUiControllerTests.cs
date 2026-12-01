@@ -79,15 +79,13 @@ public class ResponsiveGameUiControllerTests
             Assert.That(joystick.anchorMin, Is.EqualTo(Vector2.zero), screenType.Name);
             Assert.That(joystick.sizeDelta,
                 Is.EqualTo(ResponsiveGameUiController.MovementJoystickSize), screenType.Name);
-            Assert.That(bomb.anchorMin, Is.EqualTo(Vector2.right), screenType.Name);
-            Assert.That(bomb.sizeDelta,
-                Is.EqualTo(ResponsiveGameUiController.BombButtonSize), screenType.Name);
             Assert.That(joystick.anchoredPosition.x, Is.GreaterThan(0f), screenType.Name);
-            Assert.That(bomb.anchoredPosition.x, Is.LessThan(0f), screenType.Name);
-            Assert.That(bomb.GetComponentInChildren<TMP_Text>(true).text,
-                Is.EqualTo("BOMB"), screenType.Name + " bomb label");
-            Assert.That(bomb.GetComponent<BombButtonVisualFeedback>(), Is.Not.Null,
-                screenType.Name + " bomb press feedback");
+            Assert.That(joystick.Find("MoveLabel"), Is.Not.Null,
+                screenType.Name + " joystick has a readable MOVE label");
+            Assert.That(joystick.Find("Handle").GetComponent<Graphic>().color.r,
+                Is.GreaterThan(0.9f), screenType.Name + " joystick handle is bright");
+            Assert.That(bomb.gameObject.activeSelf, Is.False,
+                screenType.Name + " uses field taps instead of a redundant bomb button");
             Assert.That(gestureInput.GestureModeEnabled, Is.True,
                 screenType.Name + " uses reliable direct pointer input by default");
 
@@ -100,10 +98,10 @@ public class ResponsiveGameUiControllerTests
                 screenType.Name + " joystick accepts UI pointer events as a fallback");
             Assert.That(gestureJoystick.blocksRaycasts, Is.True,
                 screenType.Name + " joystick receives browser drag events");
-            Assert.That(gestureBomb.alpha, Is.EqualTo(1f),
-                screenType.Name + " gesture bomb stays visible");
-            Assert.That(gestureBomb.interactable, Is.True,
-                screenType.Name + " bomb remains a real button");
+            Assert.That(gestureBomb.alpha, Is.EqualTo(0f),
+                screenType.Name + " redundant bomb button stays hidden");
+            Assert.That(gestureBomb.interactable, Is.False,
+                screenType.Name + " hidden bomb button cannot intercept field taps");
             Vector2 shortThumbResponse = JoystickController.ShapeMovement(
                 Vector2.right * 0.12f);
             Assert.That(shortThumbResponse.magnitude,
@@ -237,15 +235,12 @@ public class ResponsiveGameUiControllerTests
         Vector4 noInsets = Vector4.zero;
         Vector2 joystick = ResponsiveGameUiController.CalculateBottomCornerPosition(
             desktop, ResponsiveGameUiController.MovementJoystickSize, noInsets, false);
-        Vector2 bombAnchored = ResponsiveGameUiController.CalculateBottomCornerPosition(
-            desktop, ResponsiveGameUiController.BombButtonSize, noInsets, true);
-        float statusLeft = (desktop.x - GameStatusHudController.StatusPanelMaximumWidth) * 0.5f;
-        float statusRight = desktop.x - statusLeft;
+        Vector3 desktopLane = ResponsiveGameUiController.CalculateStatusPanelLane(
+            desktop, noInsets);
+        float statusLeft = desktopLane.x - desktopLane.z * 0.5f;
         Assert.That(joystick.x + ResponsiveGameUiController.MovementJoystickSize.x * 0.5f,
-            Is.LessThanOrEqualTo(statusLeft), "Joystick must stay outside the status panel.");
-        float bombCenter = desktop.x + bombAnchored.x;
-        Assert.That(bombCenter - ResponsiveGameUiController.BombButtonSize.x * 0.5f,
-            Is.GreaterThanOrEqualTo(statusRight), "Bomb button must stay outside the status panel.");
+            Is.LessThanOrEqualTo(statusLeft - ResponsiveGameUiController.BottomLaneGap + 0.01f),
+            "Prominent joystick must stay outside the status panel.");
 
         Vector2 browserCanvas = new Vector2(1089f, 847f);
         Vector3 browserLane = ResponsiveGameUiController.CalculateStatusPanelLane(
@@ -255,11 +250,7 @@ public class ResponsiveGameUiControllerTests
         Vector2 browserJoystick = ResponsiveGameUiController.CalculateBottomCornerPosition(
             browserCanvas, ResponsiveGameUiController.MovementJoystickSize * browserScale,
             noInsets, false);
-        Vector2 browserBomb = ResponsiveGameUiController.CalculateBottomCornerPosition(
-            browserCanvas, ResponsiveGameUiController.BombButtonSize * browserScale,
-            noInsets, true);
         float browserStatusLeft = browserLane.x - browserLane.z * 0.5f;
-        float browserStatusRight = browserLane.x + browserLane.z * 0.5f;
         Assert.That(browserStatusLeft -
             (browserJoystick.x + ResponsiveGameUiController.MovementJoystickSize.x *
              browserScale * 0.5f),
@@ -287,10 +278,6 @@ public class ResponsiveGameUiControllerTests
             9f / 16f, 8);
         Assert.That(landscapeViewport.height, Is.GreaterThan(portraitViewport.height),
             "Landscape rotation should automatically enlarge the whole-stage view.");
-        float browserBombCenter = browserCanvas.x + browserBomb.x;
-        Assert.That((browserBombCenter - ResponsiveGameUiController.BombButtonSize.x *
-                     browserScale * 0.5f) - browserStatusRight,
-            Is.GreaterThanOrEqualTo(ResponsiveGameUiController.BottomLaneGap - 0.01f));
     }
 
     [UnityTest]
@@ -402,7 +389,9 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: 2026-12-01"));
-        Assert.That(result, Does.Contain("Version v1.10.1"));
+        Assert.That(result, Does.Contain("v1.10.2"));
+        Assert.That(result, Does.Contain("f.appendChild(r)"));
+        Assert.That(result, Does.Contain("effect=' + effectId"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]
             {
@@ -494,16 +483,8 @@ public class ResponsiveGameUiControllerTests
             canvasSize, screenSize, safeArea);
         Vector2 joystick = ResponsiveGameUiController.CalculateBottomCornerPosition(
             canvasSize, ResponsiveGameUiController.MovementJoystickSize, insets, false);
-        Vector2 bombAnchored = ResponsiveGameUiController.CalculateBottomCornerPosition(
-            canvasSize, ResponsiveGameUiController.BombButtonSize, insets, true);
-        Vector2 bomb = new Vector2(canvasSize.x + bombAnchored.x, bombAnchored.y);
-
         AssertRectInsideSafeArea(joystick,
             ResponsiveGameUiController.MovementJoystickSize, canvasSize, insets, "joystick");
-        AssertRectInsideSafeArea(bomb,
-            ResponsiveGameUiController.BombButtonSize, canvasSize, insets, "bomb");
-        Assert.That(joystick.x + ResponsiveGameUiController.MovementJoystickSize.x * 0.5f,
-            Is.LessThan(bomb.x - ResponsiveGameUiController.BombButtonSize.x * 0.5f));
     }
 
     private static void AssertRectInsideSafeArea(Vector2 center, Vector2 size,

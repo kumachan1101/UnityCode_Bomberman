@@ -17,17 +17,12 @@ public class Player_Base : MonoBehaviourPunCallbacks
     void Start ()
     {
         ModernCharacterVisual visual = GetComponent<ModernCharacterVisual>();
-        if (visual != null) visual.SetLocalFocus(IsLocallyControlledPlayer());
+        // The zoomed follow camera already keeps the local character centered.
+        // An extra arrow now obscures bombs and items, so keep it disabled.
+        if (visual != null) visual.SetLocalFocus(false);
         onPlayerAdded.Invoke(this);  // 自分が追加されたことを通知
 	}
 
-    private bool IsLocallyControlledPlayer()
-    {
-        if (this is Player) return true;
-        if (!(this is Player_Online) || this is Player_Online_Dummy) return false;
-        PhotonView view = GetComponent<PhotonView>();
-        return view != null && view.IsMine;
-    }
     public virtual void AddPlayerComponent(){}
 
 	public virtual void DestroySync(){

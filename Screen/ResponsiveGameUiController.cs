@@ -1,6 +1,5 @@
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 using UnityEngine.EventSystems;
 
 [DisallowMultipleComponent]
@@ -8,7 +7,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
 {
     public static readonly Vector2 ReferenceResolution = new Vector2(1280f, 720f);
     public static readonly Vector2 BombButtonSize = new Vector2(196f, 196f);
-    public static readonly Vector2 MovementJoystickSize = new Vector2(212f, 212f);
+    public static readonly Vector2 MovementJoystickSize = new Vector2(248f, 248f);
     public static readonly Vector2 ReturnButtonSize = new Vector2(240f, 76f);
     // 420x64 is a little over twice the previous visible area (300x42) while
     // still fitting all eight players in one 720p column.
@@ -138,41 +137,15 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         Vector2 canvasSize = GetCanvasSize(canvasRect);
         float controlScale = CalculateBottomControlScale(canvasSize, safe);
         Vector2 joystickSize = MovementJoystickSize * controlScale;
-        Vector2 bombSize = BombButtonSize * controlScale;
-        LayoutBottomCorner(transform.Find("JoystickPlayer") as RectTransform,
+        Transform joystick = transform.Find("JoystickPlayer");
+        LayoutBottomCorner(joystick as RectTransform,
             canvasSize, joystickSize, safe, false);
-        LayoutBottomCorner(transform.Find("bom") as RectTransform,
-            canvasSize, bombSize, safe, true);
+        StyleMovementJoystick(joystick);
 
         Transform bomb = transform.Find("bom");
         if (bomb != null)
         {
-            Image bombImage = bomb.GetComponent<Image>();
-            if (bombImage == null) bombImage = bomb.GetComponentInChildren<Image>(true);
-            if (bombImage != null)
-                bombImage.color = new Color(0.94f, 0.16f, 0.055f, 0.96f);
-            BombButtonVisualFeedback feedback =
-                bomb.GetComponent<BombButtonVisualFeedback>();
-            if (feedback == null)
-                feedback = bomb.gameObject.AddComponent<BombButtonVisualFeedback>();
-            feedback.Configure(bombImage);
-
-            Text bombLabel = bomb.GetComponentInChildren<Text>(true);
-            if (bombLabel != null) bombLabel.text = "BOMB";
-            ConfigureLabel(bombLabel, 20, 44);
-            ConfigureHighContrastLabel(bombLabel);
-            TMP_Text bombTmpLabel = bomb.GetComponentInChildren<TMP_Text>(true);
-            if (bombTmpLabel != null)
-            {
-                bombTmpLabel.text = "BOMB";
-                bombTmpLabel.color = Color.white;
-                bombTmpLabel.enableAutoSizing = true;
-                bombTmpLabel.fontSizeMin = 20f;
-                bombTmpLabel.fontSizeMax = 44f;
-                bombTmpLabel.fontStyle = FontStyles.Bold;
-                bombTmpLabel.outlineColor = new Color32(52, 5, 0, 255);
-                bombTmpLabel.outlineWidth = 0.25f;
-            }
+            bomb.gameObject.SetActive(false);
         }
     }
 
@@ -214,9 +187,9 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         float availableWidth = Mathf.Max(1f,
             canvasSize.x - safeInsets.x - safeInsets.y);
         float fixedSpace = BottomControlHorizontalMargin * 2f +
-            BottomLaneGap * 2f + MinimumStatusPanelWidth;
+            BottomLaneGap + MinimumStatusPanelWidth;
         float scale = (availableWidth - fixedSpace) /
-            (MovementJoystickSize.x + BombButtonSize.x);
+            MovementJoystickSize.x;
         return Mathf.Clamp(scale, MinimumControlScale, 1f);
     }
 
@@ -229,8 +202,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         float scale = CalculateBottomControlScale(canvasSize, safeInsets);
         float left = safeInsets.x + BottomControlHorizontalMargin +
             MovementJoystickSize.x * scale + BottomLaneGap;
-        float right = canvasSize.x - safeInsets.y - BottomControlHorizontalMargin -
-            BombButtonSize.x * scale - BottomLaneGap;
+        float right = canvasSize.x - safeInsets.y - BottomControlHorizontalMargin;
         float laneWidth = Mathf.Max(1f, right - left);
         float width = Mathf.Min(GameStatusHudController.StatusPanelMaximumWidth,
             laneWidth);
@@ -357,6 +329,52 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         if (outline == null) outline = text.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.9f);
         outline.effectDistance = new Vector2(2f, -2f);
+    }
+
+    private static void StyleMovementJoystick(Transform joystick)
+    {
+        if (joystick == null) return;
+        Graphic background = joystick.GetComponent<Graphic>();
+        if (background != null)
+        {
+            background.color = new Color(0.04f, 0.72f, 1f, 0.5f);
+            Outline outline = joystick.GetComponent<Outline>();
+            if (outline == null) outline = joystick.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.1f, 0.92f, 1f, 0.95f);
+            outline.effectDistance = new Vector2(5f, -5f);
+        }
+
+        Transform handle = joystick.Find("Handle");
+        Graphic handleGraphic = handle != null ? handle.GetComponent<Graphic>() : null;
+        if (handleGraphic != null)
+            handleGraphic.color = new Color(1f, 0.76f, 0.08f, 0.96f);
+
+        Transform existingLabel = joystick.Find("MoveLabel");
+        Text label = existingLabel != null ? existingLabel.GetComponent<Text>() : null;
+        if (label == null)
+        {
+            GameObject labelObject = new GameObject("MoveLabel", typeof(RectTransform),
+                typeof(CanvasRenderer), typeof(Text), typeof(Outline));
+            labelObject.transform.SetParent(joystick, false);
+            label = labelObject.GetComponent<Text>();
+            label.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = new Vector2(0.18f, 0.72f);
+            rect.anchorMax = new Vector2(0.82f, 0.94f);
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+        label.text = "MOVE";
+        label.alignment = TextAnchor.MiddleCenter;
+        label.fontStyle = FontStyle.Bold;
+        label.color = Color.white;
+        label.raycastTarget = false;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 18;
+        label.resizeTextMaxSize = 32;
+        Outline labelOutline = label.GetComponent<Outline>();
+        labelOutline.effectColor = new Color(0f, 0.08f, 0.16f, 0.95f);
+        labelOutline.effectDistance = new Vector2(2f, -2f);
     }
 
     // x: left, y: right, z: top, w: bottom (all in Canvas units).

@@ -197,7 +197,8 @@ public class MainCameraControllerTests
         foreach (string name in new[] { "JoystickCamera", "up", "down" })
             Assert.That(canvas.transform.Find(name).gameObject.activeSelf, Is.False, name);
         Assert.That(canvas.transform.Find("JoystickPlayer").gameObject.activeSelf, Is.True);
-        Assert.That(canvas.transform.Find("bom").gameObject.activeSelf, Is.True);
+        Assert.That(canvas.transform.Find("bom").gameObject.activeSelf, Is.False,
+            "A short field tap already places a bomb, so a second button is redundant.");
         Assert.That(canvas.GetComponent<CameraControlWithButtons>().enabled, Is.False);
         Assert.That(controller.GetComponent<CameraControlWithButtons>().enabled, Is.False);
         Assert.That(controller.GetComponent<JoystickCameraController>().enabled, Is.False);

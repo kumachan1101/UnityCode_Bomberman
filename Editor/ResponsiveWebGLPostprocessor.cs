@@ -9,7 +9,7 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-12-01";
-    public const string PublicVersion = "1.10.1";
+    public const string PublicVersion = "1.10.2";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
@@ -79,6 +79,8 @@ public static class ResponsiveWebGLPostprocessor
       var bombermanEffectAudioContext = null;
       var bombermanBrowserReadyRequested = false;
       var bombermanBrowserReadyPlayed = false;
+      var bombermanWebEffectLastPlayed = {};
+      var bombermanWebEffectPlayCount = {};
 
       function getBombermanEffectContext(createIfMissing) {
         if (!bombermanEffectAudioContext && createIfMissing) {
@@ -111,15 +113,34 @@ public static class ResponsiveWebGLPostprocessor
         var buffer = bombermanWebEffectBuffers[effectId];
         if (!context || context.state !== 'running' || !buffer) return false;
         try {
+          var now = context.currentTime;
+          if (bombermanWebEffectLastPlayed[effectId] &&
+              now - bombermanWebEffectLastPlayed[effectId] < 0.045) return true;
+          bombermanWebEffectLastPlayed[effectId] = now;
           var source = context.createBufferSource();
           var gain = context.createGain();
+          var compressor = context.createDynamicsCompressor();
           source.buffer = buffer;
           source.playbackRate.value = effectId === 1 ? 0.72 :
             effectId === 3 ? 0.94 : 1;
-          gain.gain.value = Math.max(0, Math.min(1, volumeScale || 1));
+          var boost = effectId === 3 ? 1.85 : effectId === 0 ? 1.55 :
+            effectId === 2 ? 1.4 : 1.25;
+          gain.gain.value = Math.max(0, Math.min(2.2, (volumeScale || 1) * boost));
+          compressor.threshold.value = -18;
+          compressor.knee.value = 12;
+          compressor.ratio.value = 4;
+          compressor.attack.value = 0.003;
+          compressor.release.value = 0.24;
           source.connect(gain);
-          gain.connect(context.destination);
+          gain.connect(compressor);
+          compressor.connect(context.destination);
           source.start(0);
+          bombermanWebEffectPlayCount[effectId] =
+            (bombermanWebEffectPlayCount[effectId] || 0) + 1;
+          if (bombermanWebEffectPlayCount[effectId] <= 3) {
+            console.log('[BombermanAudio] effect=' + effectId +
+              ' played gain=' + gain.gain.value.toFixed(2));
+          }
           return true;
         } catch (error) {
           return false;
@@ -181,9 +202,8 @@ public static class ResponsiveWebGLPostprocessor
       }
 
       function resumeBombermanWebAudio(event) {
-        var explicitStart = event && event.target &&
-          event.target.id === 'audio-unlock-button';
-        if (explicitStart) {
+        var trustedStart = !!event;
+        if (trustedStart) {
           bombermanAudioStartRequested = true;
           notifyBombermanAudio('EnableAudioFromBrowserButton');
         }
@@ -193,7 +213,7 @@ public static class ResponsiveWebGLPostprocessor
           notifyBombermanAudio('UnlockAudioFromBrowserGesture');
           return;
         }
-        loadBombermanWebEffects(explicitStart);
+        loadBombermanWebEffects(trustedStart);
 
         var confirmReady = function() {
           window.bombermanAudioContextState = context.state;
@@ -305,9 +325,12 @@ public static class ResponsiveWebGLPostprocessor
         const string bodyClose = "</body>";
         string publicInfo =
             "    <div id=\"release-info\" aria-label=\"公開情報\">" +
-            "公開日: " + PublicReleaseDate + "<br>Version v" + PublicVersion + "</div>\n" +
+            "公開日: " + PublicReleaseDate + " / v" + PublicVersion + "</div>\n" +
             "    <button id=\"audio-unlock-button\" type=\"button\">" +
-            "🔊 タップして音声を開始</button>\n" + bodyClose;
+            "🔊 タップして音声を開始</button>\n" +
+            "    <script>(function(){var f=document.querySelector('#unity-footer');" +
+            "var r=document.querySelector('#release-info');if(f&&r)f.appendChild(r);})();</script>\n" +
+            bodyClose;
         RequireContains(html, bodyClose, "body closing tag");
         html = html.Replace(bodyClose, publicInfo);
         return html;
@@ -339,16 +362,17 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
   touch-action: none;
 }
 #release-info {
-  position: fixed;
+  position: absolute;
   z-index: 20;
-  top: max(10px, env(safe-area-inset-top, 0px));
-  right: max(10px, env(safe-area-inset-right, 0px));
-  padding: 7px 10px;
+  top: 50%;
+  right: 58px;
+  transform: translateY(-50%);
+  padding: 4px 8px;
   border: 1px solid rgba(255,255,255,.28);
   border-radius: 7px;
   background: rgba(16,18,22,.86);
   color: #fff;
-  font: 700 13px/1.35 sans-serif;
+  font: 700 12px/1.2 sans-serif;
   text-align: right;
   pointer-events: none;
 }
@@ -376,7 +400,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
   transform: translate(-50%, -12px);
 }
 @media (max-width: 700px) {
-  #release-info { font-size: 11px; padding: 5px 7px; }
+  #release-info { display: none; }
   #audio-unlock-button { min-width: 196px; min-height: 44px; font-size: 14px; }
 }
 ";
