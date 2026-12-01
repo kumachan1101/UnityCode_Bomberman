@@ -129,6 +129,20 @@ public class ResponsiveGameUiControllerTests
             pointerJoystick.OnPointerUp(null);
             Assert.That(pointerJoystick.GetMoveVector(), Is.EqualTo(Vector3.zero),
                 screenType.Name + " pointer-up stops movement");
+            Vector2 center = RectTransformUtility.WorldToScreenPoint(null,
+                joystick.TransformPoint(joystick.rect.center));
+            pointerJoystick.OnPointerDown(new UnityEngine.EventSystems.PointerEventData(null)
+            {
+                position = center
+            });
+            Assert.That(pointerJoystick.HasActiveUiPointer, Is.True);
+            pointerJoystick.SetGestureMoveVector(Vector2.right);
+            Assert.That(pointerJoystick.HasActiveUiPointer, Is.False,
+                screenType.Name + " a lost zero UI pointer cannot block raw touch movement");
+            Assert.That(pointerJoystick.GetMoveVector().x, Is.GreaterThan(0.2f));
+            pointerJoystick.ResetPointerState();
+            Assert.That(pointerJoystick.GetMoveVector(), Is.EqualTo(Vector3.zero));
+            Assert.That(JoystickController.SharedMoveVector, Is.EqualTo(Vector3.zero));
             Assert.That(joystick.gameObject.activeSelf, Is.True,
                 screenType.Name + " movement input remains connected");
             gestureInput.SetGestureMode(false);
@@ -378,8 +392,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("new AudioContextClass()"));
         Assert.That(result, Does.Contain("context.resume()"));
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
-        Assert.That(result, Does.Contain("EnableAudioFromBrowserButton"));
-        Assert.That(result, Does.Contain("bombermanAudioStartRequested"));
+        Assert.That(result, Does.Contain("EnableAudioFromBrowserGesture"));
         Assert.That(result, Does.Contain("bombermanPlayWebEffect"));
         Assert.That(result, Does.Contain("Browser WAV effects loaded"));
         Assert.That(result, Does.Contain("Audio/bomb_place_soft.wav"));
@@ -387,9 +400,10 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("Audio/explosion_soft.wav"));
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
-        Assert.That(result, Does.Contain("audio-unlock-button"));
-        Assert.That(result, Does.Contain("公開日: 2026-12-01"));
-        Assert.That(result, Does.Contain("v1.10.2"));
+        Assert.That(result, Does.Not.Contain("audio-unlock-button"));
+        Assert.That(result, Does.Contain("公開日: 2026-12-02"));
+        Assert.That(result, Does.Contain("v1.10.3"));
+        Assert.That(result, Does.Contain("canvas.focus"));
         Assert.That(result, Does.Contain("f.appendChild(r)"));
         Assert.That(result, Does.Contain("effect=' + effectId"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
@@ -402,7 +416,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Not.Contain("WebGL builds are not supported on mobile devices"));
         Assert.That(css, Does.Contain("safe-area-inset-left"));
         Assert.That(css, Does.Contain("touch-action: none"));
-        Assert.That(css, Does.Contain("#audio-unlock-button"));
+        Assert.That(css, Does.Not.Contain("#audio-unlock-button"));
         Assert.That(ResponsiveWebGLPostprocessor.MakeIndexResponsive(result), Is.EqualTo(result));
         Assert.That(ResponsiveWebGLPostprocessor.MakeStyleResponsive(css), Is.EqualTo(css));
     }

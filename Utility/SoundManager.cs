@@ -267,7 +267,7 @@ public class SoundManager : MonoBehaviour
     // The page-level "start audio" button is an explicit request to hear sound.
     // Restore a previously persisted mute as well as resuming the browser context;
     // otherwise the page can say audio is ON while every Unity AudioSource is muted.
-    public void EnableAudioFromBrowserButton()
+    public void EnableAudioFromBrowserGesture()
     {
         ApplySoundEnabled(true);
         PlayerPrefs.SetInt(SoundEnabledPreference, 1);
@@ -279,8 +279,14 @@ public class SoundManager : MonoBehaviour
 #endif
         UnlockAudioFromUserGesture();
         if (WebAudioContextRunning) PlayAudioReadyFeedback();
-        Debug.Log("[BombermanAudio] Explicit audio start; enabled=" +
+        Debug.Log("[BombermanAudio] Browser audio enabled; enabled=" +
             IsSoundEnabled + ", running=" + WebAudioContextRunning);
+    }
+
+    // Kept for compatibility with existing scenes/tests from older builds.
+    public void EnableAudioFromBrowserButton()
+    {
+        EnableAudioFromBrowserGesture();
     }
 
     // Called by the generated page after AudioContext.resume() resolves. Keeping

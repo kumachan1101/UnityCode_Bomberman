@@ -179,6 +179,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private BombButtonVisualFeedback bombFeedback;
     private RectTransform joystickArea;
     private bool gestureModeEnabled;
+    private int lastInputScreenWidth;
+    private int lastInputScreenHeight;
 
     public bool GestureModeEnabled { get { return gestureModeEnabled; } }
     public Vector2 CurrentMovement
@@ -195,6 +197,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
         bombFeedback = bomb != null ? bomb.GetComponent<BombButtonVisualFeedback>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
+        lastInputScreenWidth = Screen.width;
+        lastInputScreenHeight = Screen.height;
         // Unity 2021 WebGL does not consistently forward pointer-drag callbacks to
         // the legacy joystick. Use the direct pointer stream on every platform;
         // the visible joystick and BOMB button still explain the controls.
@@ -204,6 +208,14 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private void Update()
     {
         if (!gestureModeEnabled) return;
+
+        if (Screen.width != lastInputScreenWidth ||
+            Screen.height != lastInputScreenHeight)
+        {
+            ResetInput();
+            lastInputScreenWidth = Screen.width;
+            lastInputScreenHeight = Screen.height;
+        }
 
         recognizer.DragThreshold = CalculateDragThreshold();
         observedPointers.Clear();
@@ -235,12 +247,17 @@ public sealed class TouchGestureInputController : MonoBehaviour
 
     private void OnApplicationFocus(bool hasFocus)
     {
-        if (!hasFocus) ResetInput();
+        ResetInput();
     }
 
     private void OnApplicationPause(bool isPaused)
     {
         if (isPaused) ResetInput();
+    }
+
+    private void OnRectTransformDimensionsChange()
+    {
+        if (recognizer != null) ResetInput();
     }
 
     public void SetGestureMode(bool enabled)
@@ -389,7 +406,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
         observedPointers.Clear();
         if (recognizer != null) recognizer.Reset();
         if (joystickController != null)
-            joystickController.SetGestureMoveVector(Vector2.zero);
+            joystickController.ResetPointerState();
     }
 
     private static float CalculateDragThreshold()

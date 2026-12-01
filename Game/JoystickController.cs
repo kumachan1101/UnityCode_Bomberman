@@ -21,6 +21,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     private Vector2 gestureHandleHome;
 
     public bool GestureControlEnabled { get { return gestureControlEnabled; } }
+    public bool HasActiveUiPointer { get { return uiPointerActive; } }
     public static Vector3 SharedMoveVector
     {
         get
@@ -87,15 +88,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     public void SetGestureControlEnabled(bool enabled)
     {
         gestureControlEnabled = enabled;
-        moveVector = Vector3.zero;
-        uiPointerMoveVector = Vector3.zero;
-        uiPointerActive = false;
-        if (!enabled && sharedGestureController == this)
-        {
-            sharedGestureController = null;
-            sharedGestureMoveVector = Vector3.zero;
-        }
-        UpdateGestureHandle(Vector2.zero);
+        ResetPointerState();
     }
 
     public void SetGestureMoveVector(Vector2 direction)
@@ -103,6 +96,13 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         if (!gestureControlEnabled) return;
         Vector2 response = ShapeMovement(direction);
         moveVector = new Vector3(response.x, 0f, response.y);
+        // Unity WebGL can deliver UI pointer-down but lose the following drag.
+        // A zero UI vector must never mask a valid raw gesture indefinitely.
+        if (moveVector.sqrMagnitude > Mathf.Epsilon && uiPointerActive &&
+            uiPointerMoveVector.sqrMagnitude <= Mathf.Epsilon)
+        {
+            ReleaseUiPointer();
+        }
         if (moveVector.sqrMagnitude > Mathf.Epsilon)
         {
             sharedGestureController = this;
@@ -130,6 +130,24 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     public void OnPointerUp(PointerEventData eventData)
     {
         if (!gestureControlEnabled) return;
+        ReleaseUiPointer();
+        UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
+    }
+
+    public void ResetPointerState()
+    {
+        moveVector = Vector3.zero;
+        ReleaseUiPointer();
+        if (sharedGestureController == this)
+        {
+            sharedGestureController = null;
+            sharedGestureMoveVector = Vector3.zero;
+        }
+        UpdateGestureHandle(Vector2.zero);
+    }
+
+    private void ReleaseUiPointer()
+    {
         uiPointerActive = false;
         uiPointerMoveVector = Vector3.zero;
         if (sharedUiPointerController == this)
@@ -137,7 +155,6 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
             sharedUiPointerController = null;
             sharedUiPointerMoveVector = Vector3.zero;
         }
-        UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
     }
 
     private void UpdateFromUiPointer(PointerEventData eventData)
