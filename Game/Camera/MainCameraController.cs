@@ -21,10 +21,10 @@ public class MainCameraController : MonoBehaviour
 {
     private static MainCameraController instance;
 
-    [SerializeField] private Vector3 followOffset = new Vector3(0f, 12f, -8f);
+    [SerializeField] private Vector3 followOffset = new Vector3(0f, 10f, -6f);
     [SerializeField, Min(0f)] private float lookHeight = 0.5f;
     [SerializeField, Min(0.01f)] private float smoothTime = 0.15f;
-    [SerializeField, Range(30f, 90f)] private float followFieldOfView = 60f;
+    [SerializeField, Range(30f, 90f)] private float followFieldOfView = 52f;
     [SerializeField, Range(40f, 80f)] private float stageOverviewFieldOfView = 58f;
     [SerializeField, Range(50f, 85f)] private float stageOverviewPitch = 68f;
 
@@ -134,11 +134,6 @@ public class MainCameraController : MonoBehaviour
         nextTargetSearchTime = 0f;
         followPosition = player.transform.position + Vector3.up * lookHeight;
         followVelocity = Vector3.zero;
-        if (ShouldShowWholeStage(GameManager.xmax, GameManager.zmax))
-        {
-            ApplyStageOverview();
-            return;
-        }
         followCamera.fieldOfView = followFieldOfView;
         ApplyFollowPosition();
     }
@@ -178,27 +173,6 @@ public class MainCameraController : MonoBehaviour
 
     private void UpdateFollow(float deltaTime)
     {
-        if ((isGameplayScene || followTarget != null) &&
-            ShouldShowWholeStage(GameManager.xmax, GameManager.zmax))
-        {
-            float displayAspect = Mathf.Max(0.2f,
-                Screen.width / (float)Mathf.Max(1, Screen.height));
-            bool refreshLayout = Time.unscaledTime >= nextOverviewLayoutRefreshTime;
-            int gaugeCount = refreshLayout
-                ? FindObjectsOfType<PowerGage_Slider>().Length
-                : lastOverviewGaugeCount;
-            if (lastOverviewX != GameManager.xmax || lastOverviewZ != GameManager.zmax ||
-                !Mathf.Approximately(lastOverviewDisplayAspect, displayAspect) ||
-                (refreshLayout && gaugeCount != lastOverviewGaugeCount))
-            {
-                ApplyStageOverview();
-            }
-            if (refreshLayout)
-                nextOverviewLayoutRefreshTime = Time.unscaledTime +
-                    OverviewLayoutRefreshInterval;
-            return;
-        }
-
         if (followTarget == null)
         {
             if (Time.unscaledTime < nextTargetSearchTime) return;
@@ -218,6 +192,7 @@ public class MainCameraController : MonoBehaviour
 
         Vector3 targetPosition = followTarget.transform.position + Vector3.up * lookHeight;
         followCamera.rect = defaultViewportRect;
+        followCamera.fieldOfView = followFieldOfView;
         followPosition = Vector3.SmoothDamp(followPosition, targetPosition,
             ref followVelocity, smoothTime, Mathf.Infinity, deltaTime);
         ApplyFollowPosition();
@@ -268,9 +243,9 @@ public class MainCameraController : MonoBehaviour
         float safeAspect = Mathf.Max(0.2f, displayAspect);
         float bottom = safeAspect >= 1.45f ? 0.30f :
             safeAspect >= 1f ? 0.32f : 0.38f;
-        float top = gaugeCount > 8 ? 0.74f :
+        float top = gaugeCount > 8 ? 0.77f :
             gaugeCount <= 2 ? 0.88f :
-            gaugeCount <= 4 ? 0.86f : 0.79f;
+            gaugeCount <= 4 ? 0.87f : 0.84f;
 
         // Landscape has spare horizontal space between the two gauge columns.
         // Use it to make the whole field larger instead of preserving a fixed,
@@ -298,7 +273,10 @@ public class MainCameraController : MonoBehaviour
             (Mathf.Max(1, zMax) - 1f) * 0.5f);
         float stageScale = Mathf.InverseLerp(OverviewFieldThreshold, 30f,
             Mathf.Max(xMax, zMax));
-        float framePadding = Mathf.Lerp(1.45f, 1.05f, stageScale);
+        // The previous safety frame kept every corner visible but left almost
+        // two tile widths unused around medium stages. Retain a full tile of
+        // breathing room while using the available center lane more effectively.
+        float framePadding = Mathf.Lerp(1.05f, 0.72f, stageScale);
         float halfX = Mathf.Max(1f, xMax * 0.5f) + framePadding;
         float halfZ = Mathf.Max(1f, zMax * 0.5f) + framePadding;
         float tangentVertical = Mathf.Tan(safeFov * Mathf.Deg2Rad * 0.5f);

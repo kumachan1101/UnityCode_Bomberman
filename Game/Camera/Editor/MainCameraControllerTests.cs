@@ -37,26 +37,23 @@ public class MainCameraControllerTests
     }
 
     [UnityTest]
-    public IEnumerator WideStageKeepsEveryCornerVisibleWithoutFollowingThePlayer()
+    public IEnumerator WideStageKeepsTheLocalPlayerLargeAndFollowsMovement()
     {
         GameManager.xmax = 30;
         GameManager.zmax = 24;
         Player player = CreatePlayer<Player>(new Vector3(5f, 0.5f, 5f));
         yield return null;
 
-        float displayAspect = Screen.width / (float)Mathf.Max(1, Screen.height);
-        Assert.That(camera.rect, Is.EqualTo(
-            MainCameraController.CalculateStageOverviewViewport(displayAspect, 0)),
-            "Wide stages must use the current screen orientation and HUD density.");
-        Assert.That(camera.rect.yMin, Is.GreaterThanOrEqualTo(0.3f));
-        Assert.That(camera.rect.yMax, Is.LessThanOrEqualTo(0.92f));
-        AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
-        Vector3 overview = camera.transform.position;
-        player.transform.position = new Vector3(24f, 0.5f, 18f);
+        Assert.That(camera.rect, Is.EqualTo(new Rect(0f, 0f, 1f, 1f)));
+        Assert.That(camera.fieldOfView, Is.EqualTo(52f));
+        AssertCentered(player.transform.position + Vector3.up * 0.5f);
+        Vector3 start = camera.transform.position;
+        player.transform.position += Vector3.right * 8f;
         StepFollow();
-
-        Assert.That(camera.transform.position, Is.EqualTo(overview));
-        AssertWholeStageVisible(GameManager.xmax, GameManager.zmax);
+        Assert.That(camera.transform.position.x, Is.GreaterThan(start.x));
+        Assert.That(camera.transform.position.x, Is.LessThan(start.x + 8f));
+        for (int i = 0; i < 120; i++) StepFollow();
+        AssertCentered(player.transform.position + Vector3.up * 0.5f);
     }
 
     [Test]
@@ -68,6 +65,8 @@ public class MainCameraControllerTests
         Rect landscapeSparse = MainCameraController.CalculateStageOverviewViewport(1.78f, 2);
 
         Assert.That(landscapeDense.height, Is.GreaterThan(portraitDense.height));
+        Assert.That(landscapeDense.height, Is.GreaterThanOrEqualTo(0.57f),
+            "Dense landscape HUD still leaves enough height for a readable field.");
         Assert.That(landscapeSparse.height, Is.GreaterThan(landscapeDense.height));
         Assert.That(landscapeDense.height, Is.GreaterThan(landscapeCrowded.height));
         Assert.That(landscapeDense.yMin, Is.LessThan(portraitDense.yMin));
@@ -177,7 +176,7 @@ public class MainCameraControllerTests
         float fieldOfView = camera.fieldOfView;
         CreatePlayer<Player>(new Vector3(40f, 0.5f, 30f));
         yield return null;
-        Assert.That(camera.fieldOfView, Is.EqualTo(60f));
+        Assert.That(camera.fieldOfView, Is.EqualTo(52f));
 
         yield return SceneManager.LoadSceneAsync("GameTitle", LoadSceneMode.Single);
         yield return null;
