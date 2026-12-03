@@ -9,6 +9,14 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 	private int iPlayerNo;
 	private int iPlayerNo_before;
 	private int readoutPlayerNo;
+	public bool UsesOverheadPresentation { get; private set; }
+
+	public void SetOverheadPresentation(bool useOverhead)
+	{
+		if (this is PowerGage_Slider_Tower || UsesOverheadPresentation == useOverhead) return;
+		UsesOverheadPresentation = useOverhead;
+		GetComponent<Canvas>().enabled = !useOverhead;
+	}
 
     public void OnPhotonInstantiate(PhotonMessageInfo info)
     {
@@ -55,6 +63,7 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 		init();
 	}
 	void Update() {
+		if (UsesOverheadPresentation) return;
 		RefreshReadout();
 		if(iPlayerNo_before == iPlayerCnt){
 			return;

@@ -72,7 +72,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
 
     public static void LayoutPowerGauge(PowerGage_Slider gauge)
     {
-        if (gauge == null) return;
+        if (gauge == null || gauge.UsesOverheadPresentation) return;
         Canvas canvas = gauge.GetComponent<Canvas>();
         RectTransform slider = gauge.transform.Find("Slider") as RectTransform;
         RectTransform canvasRect = canvas != null ? canvas.transform as RectTransform : null;

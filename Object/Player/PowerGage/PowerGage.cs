@@ -24,6 +24,11 @@ public class PowerGage : MonoBehaviour
         return cSlider != null ? cSlider.value : 0f;
     }
 
+    public float GetMaximumPower()
+    {
+        return cSlider != null ? cSlider.maxValue : 0f;
+    }
+
 	public void HeartUp(int iHeart){
 		cSlider.value += iHeart;
 	}

@@ -34,6 +34,9 @@ public abstract class BaseScreenManager:MonoBehaviour
             if (statusHud == null)
                 statusHud = currentCanvas.AddComponent<GameStatusHudController>();
             statusHud.ConfigureMode(GetGameModeDisplayName());
+
+            if (currentCanvas.GetComponent<PlayerPowerOverlay>() == null)
+                currentCanvas.AddComponent<PlayerPowerOverlay>();
         }
     }
 

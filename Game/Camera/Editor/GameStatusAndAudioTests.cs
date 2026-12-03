@@ -627,6 +627,82 @@ public sealed class GameStatusAndAudioTests
     }
 
     [UnityTest]
+    public IEnumerator OverheadPowerFollowsThePlayerAndPrioritizesTheirReadout()
+    {
+        GameObject field = new GameObject("Field");
+        field.AddComponent<PlayerPowerManager_CpuMode>();
+        GameObject cameraObject = new GameObject("TestCamera", typeof(Camera));
+        cameraObject.tag = "MainCamera";
+        Camera camera = cameraObject.GetComponent<Camera>();
+        camera.orthographic = true;
+        camera.orthographicSize = 7f;
+        camera.transform.position = new Vector3(0f, 6f, -9f);
+        camera.transform.LookAt(Vector3.up);
+        GameObject canvas = new GameObject("GameHud", typeof(RectTransform), typeof(Canvas));
+        canvas.AddComponent<PlayerPowerOverlay>();
+
+        PowerGageIF local = CreateOverlayTestPlayer<Player>("Local", Vector3.zero, out Canvas localGauge);
+        PowerGageIF enemy = CreateOverlayTestPlayer<Player_CpuMode>("Enemy", Vector3.right * 2f,
+            out Canvas enemyGauge);
+        yield return null;
+        yield return null;
+
+        Transform localBadge = canvas.transform.Find("OverheadPower/Power_Local");
+        Transform enemyBadge = canvas.transform.Find("OverheadPower/Power_Enemy");
+        Assert.That(localGauge.enabled || enemyGauge.enabled, Is.False);
+        Assert.That(localBadge.gameObject.activeSelf, Is.True);
+        Assert.That(enemyBadge.gameObject.activeSelf, Is.True);
+        Text number = localBadge.Find("Value").GetComponent<Text>();
+        Assert.That(number.text, Is.EqualTo("5/5"));
+        Assert.That(number.raycastTarget, Is.False);
+        Assert.That(enemyBadge.Find("Value").GetComponent<Text>().enabled, Is.False);
+        float originalScreenX = localBadge.position.x;
+
+        local.transform.position = Vector3.left;
+        enemy.transform.position = Vector3.right * 5.5f;
+        local.SetDamage(1);
+        yield return null;
+        yield return null;
+        Assert.That(number.text, Is.EqualTo("4/5"));
+        Assert.That(localBadge.position.x, Is.LessThan(originalScreenX));
+        Assert.That(enemyBadge.gameObject.activeSelf, Is.False);
+
+        enemy.SetDamage(2);
+        yield return null;
+        yield return null;
+        Assert.That(enemyBadge.gameObject.activeSelf, Is.True);
+        RectTransform fill = enemyBadge.Find("Bar/Fill") as RectTransform;
+        Assert.That(fill.anchorMax.x, Is.EqualTo(0.6f).Within(0.001f));
+
+        enemy.transform.position = local.transform.position;
+        yield return null;
+        yield return null;
+        Assert.That(localBadge.gameObject.activeSelf, Is.True);
+        Assert.That(enemyBadge.gameObject.activeSelf, Is.False);
+        Object.Destroy(local.gameObject);
+        Object.Destroy(enemy.gameObject);
+        Object.Destroy(canvas);
+        Object.Destroy(localGauge.gameObject);
+        Object.Destroy(enemyGauge.gameObject);
+        Object.Destroy(cameraObject);
+        Object.Destroy(field);
+        yield return null;
+    }
+
+    private static PowerGageIF CreateOverlayTestPlayer<T>(string name, Vector3 position,
+        out Canvas gauge) where T : Player_Base
+    {
+        GameObject source = Object.Instantiate(Resources.Load<GameObject>("CanvasPowerGage"));
+        gauge = source.GetComponent<Canvas>();
+        GameObject player = new GameObject(name, typeof(Animator));
+        player.transform.position = position;
+        player.AddComponent<T>();
+        var power = player.AddComponent<PowerGageIF_CpuMode>();
+        power.SetCanvasInsID(source.GetInstanceID());
+        return power;
+    }
+
+    [UnityTest]
     public IEnumerator PowerGaugeShowsPlayerNumberAndExactRemainingPower()
     {
         GameObject canvasObject = Object.Instantiate(

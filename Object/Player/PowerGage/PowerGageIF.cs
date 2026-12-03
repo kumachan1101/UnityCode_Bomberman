@@ -58,6 +58,19 @@ abstract public class PowerGageIF : MonoBehaviourPunCallbacks
         return cPowerGage != null ? cPowerGage.GetCurrentPower() : 0f;
     }
 
+    public bool TryGetPower(out float current, out float maximum)
+    {
+        current = GetCurrentPower();
+        maximum = cPowerGage != null ? cPowerGage.GetMaximumPower() : 0f;
+        return maximum > 0f;
+    }
+
+    public void SetOverheadPresentation(bool useOverhead)
+    {
+        if (gCanvas != null && gCanvas.TryGetComponent(out PowerGage_Slider display))
+            display.SetOverheadPresentation(useOverhead);
+    }
+
     public bool CanSpendPower(int powerCost)
     {
         return powerCost > 0 && cPowerGage != null &&

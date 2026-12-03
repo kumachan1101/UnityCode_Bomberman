@@ -549,7 +549,7 @@ public sealed class GameStatusHudController : MonoBehaviour
         RefreshItemStatus();
     }
 
-    private static bool IsLocalPlayer(Player_Base player)
+    internal static bool IsLocalPlayer(Player_Base player)
     {
         if (player == null || !player.isActiveAndEnabled) return false;
         if (player is Player) return true;
