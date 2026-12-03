@@ -320,12 +320,12 @@ public sealed class StageVariationDirector : MonoBehaviour
         arrow.transform.localPosition = new Vector3(0f, 0.038f, 0f);
         arrow.transform.localRotation = Quaternion.Euler(0f, GetYaw(direction), 0f);
 
-        CreateArrowPiece(arrow.transform, "Shaft", new Vector3(0.05f, 0f, 0f),
-            new Vector3(0.48f, 0.025f, 0.12f), 0f, accent);
-        CreateArrowPiece(arrow.transform, "HeadA", new Vector3(0.28f, 0f, 0.13f),
-            new Vector3(0.28f, 0.025f, 0.11f), -38f, accent);
-        CreateArrowPiece(arrow.transform, "HeadB", new Vector3(0.28f, 0f, -0.13f),
-            new Vector3(0.28f, 0.025f, 0.11f), 38f, accent);
+        CreateArrowPiece(arrow.transform, "Shaft", new Vector3(0.035f, 0f, 0f),
+            new Vector3(0.62f, 0.025f, 0.12f), 0f, accent);
+        CreateArrowPiece(arrow.transform, "HeadA", new Vector3(0.25f, 0f, 0.12f),
+            new Vector3(0.34f, 0.025f, 0.11f), 43f, accent);
+        CreateArrowPiece(arrow.transform, "HeadB", new Vector3(0.25f, 0f, -0.12f),
+            new Vector3(0.34f, 0.025f, 0.11f), -43f, accent);
     }
 
     private static void CreateArrowPiece(Transform parent, string name, Vector3 position,

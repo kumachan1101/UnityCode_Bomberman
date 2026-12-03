@@ -9,7 +9,7 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-12-03";
-    public const string PublicVersion = "1.10.6";
+    public const string PublicVersion = "1.10.7";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",

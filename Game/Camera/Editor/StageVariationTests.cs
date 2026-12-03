@@ -80,6 +80,20 @@ public class StageVariationTests
                 mover.transform.Find("DirectionArrow").position.y > groundTop), Is.True);
             Assert.That(movers.All(mover => mover.transform.Find("ConveyorPlate")
                 .GetComponent<Renderer>().bounds.max.y > groundTop), Is.True);
+            foreach (ObjMove mover in movers)
+            {
+                Transform arrow = mover.transform.Find("DirectionArrow");
+                Transform headA = arrow.Find("HeadA");
+                Transform headB = arrow.Find("HeadB");
+                float separationAtTip = Vector3.Distance(
+                    headA.TransformPoint(Vector3.right * 0.5f),
+                    headB.TransformPoint(Vector3.right * 0.5f));
+                float separationAtBack = Vector3.Distance(
+                    headA.TransformPoint(Vector3.left * 0.5f),
+                    headB.TransformPoint(Vector3.left * 0.5f));
+                Assert.That(separationAtTip, Is.LessThan(0.04f));
+                Assert.That(separationAtBack, Is.GreaterThan(0.4f));
+            }
         }
         finally
         {
