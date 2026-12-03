@@ -96,6 +96,8 @@ public sealed class PlayerPowerOverlay : MonoBehaviour
         badge.number.fontSize = 22;
         badge.number.fontStyle = FontStyle.Bold;
         badge.number.alignment = TextAnchor.MiddleCenter;
+        badge.number.horizontalOverflow = HorizontalWrapMode.Overflow;
+        badge.number.verticalOverflow = VerticalWrapMode.Overflow;
         badge.number.color = Color.white;
         Outline outline = badge.number.gameObject.AddComponent<Outline>();
         outline.effectColor = new Color(0f, 0f, 0f, 0.98f);
@@ -186,8 +188,9 @@ public sealed class PlayerPowerOverlay : MonoBehaviour
 
         Vector3 head = badge.player.transform.TransformPoint(Vector3.up * badge.headHeight);
         Vector3 screen = sceneCamera.WorldToScreenPoint(head);
-        if (screen.z <= sceneCamera.nearClipPlane ||
-            !sceneCamera.pixelRect.Contains(screen) || !Screen.safeArea.Contains(screen))
+        // The WebGL canvas is already inset by the page. Its live projected
+        // bounds stay in sync with the game after a browser orientation change.
+        if (screen.z <= sceneCamera.nearClipPlane || !sceneCamera.pixelRect.Contains(screen))
             return false;
 
         Camera uiCamera = gameCanvas.renderMode == RenderMode.ScreenSpaceOverlay
