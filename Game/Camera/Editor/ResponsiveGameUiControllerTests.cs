@@ -392,7 +392,7 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("new AudioContextClass()"));
         Assert.That(result, Does.Contain("context.resume()"));
         Assert.That(result, Does.Contain("UnlockAudioFromBrowserGesture"));
-        Assert.That(result, Does.Contain("EnableAudioFromBrowserGesture"));
+        Assert.That(result, Does.Not.Contain("EnableAudioFromBrowserGesture"));
         Assert.That(result, Does.Contain("bombermanPlayWebEffect"));
         Assert.That(result, Does.Contain("Browser WAV effects loaded"));
         Assert.That(result, Does.Contain("Audio/bomb_place_soft.wav"));
@@ -401,10 +401,12 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
         Assert.That(result, Does.Not.Contain("audio-unlock-button"));
-        Assert.That(result, Does.Contain("公開日: 2026-12-02"));
-        Assert.That(result, Does.Contain("v1.10.3"));
+        Assert.That(result, Does.Contain("公開日: " + ResponsiveWebGLPostprocessor.PublicReleaseDate));
+        Assert.That(result, Does.Contain("v" + ResponsiveWebGLPostprocessor.PublicVersion));
         Assert.That(result, Does.Contain("canvas.focus"));
-        Assert.That(result, Does.Contain("f.appendChild(r)"));
+        Assert.That(result, Does.Contain("c.appendChild(r)"));
+        Assert.That(css, Does.Contain(".unity-mobile #release-info"));
+        Assert.That(css, Does.Not.Contain("#release-info { display: none; }"));
         Assert.That(result, Does.Contain("effect=' + effectId"));
         Assert.That(ResponsiveWebGLPostprocessor.BrowserAudioFileNames,
             Is.EquivalentTo(new[]

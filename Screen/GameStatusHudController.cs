@@ -73,7 +73,9 @@ public sealed class GameStatusHudController : MonoBehaviour
         new Dictionary<string, StatusCell>();
 
     private RectTransform stagePanel;
+    private RectTransform preparingPanel;
     private RectTransform statusPanel;
+    private TouchGestureInputController gestureInput;
     private Text stageText;
     private Text audioText;
     private Image audioButtonImage;
@@ -90,6 +92,7 @@ public sealed class GameStatusHudController : MonoBehaviour
 
     private void Awake()
     {
+        gestureInput = GetComponent<TouchGestureInputController>();
         BuildHud();
     }
 
@@ -221,6 +224,16 @@ public sealed class GameStatusHudController : MonoBehaviour
         audioText.resizeTextMinSize = 9;
         audioText.resizeTextMaxSize = 14;
 
+        preparingPanel = CreatePanel("PreparingStage", transform,
+            new Color(0.025f, 0.055f, 0.095f, 0.95f));
+        Text preparingText = CreateText("Label", preparingPanel, font, 26,
+            TextAnchor.MiddleCenter, FontStyle.Bold);
+        preparingText.text = "PREPARING STAGE…";
+        preparingText.rectTransform.anchorMin = Vector2.zero;
+        preparingText.rectTransform.anchorMax = Vector2.one;
+        preparingText.rectTransform.offsetMin = Vector2.zero;
+        preparingText.rectTransform.offsetMax = Vector2.zero;
+
         statusPanel = CreatePanel("ItemStatus", transform,
             new Color(0.025f, 0.035f, 0.055f, 0.82f));
         CreateGroupLabel("CoreGroup", "CORE POWER  •  CURRENT / LIMIT", font,
@@ -320,6 +333,11 @@ public sealed class GameStatusHudController : MonoBehaviour
               ResponsiveGameUiController.ReturnButtonSize.y + PanelGap +
               StagePanelHeight * 0.5f));
 
+        preparingPanel.anchorMin = preparingPanel.anchorMax = new Vector2(0.5f, 0.5f);
+        preparingPanel.sizeDelta = new Vector2(Mathf.Min(340f, availableWidth), 64f);
+        preparingPanel.anchoredPosition =
+            new Vector2((safe.x - safe.y) * 0.5f, (safe.w - safe.z) * 0.5f);
+
         Vector3 statusLane = ResponsiveGameUiController.CalculateStatusPanelLane(
             canvasSize, safe);
         float statusWidth = statusLane.z;
@@ -375,6 +393,11 @@ public sealed class GameStatusHudController : MonoBehaviour
         int stage = manager != null ? manager.GetCurrentStage() : lastValidStage;
         if (stage > 0) lastValidStage = stage;
         stageText.text = FormatStageTitle(modeName, lastValidStage, stageCount);
+
+        bool preparing = manager != null && !manager.GetSetUp();
+        preparingPanel.gameObject.SetActive(preparing);
+        statusPanel.gameObject.SetActive(!preparing);
+        if (gestureInput != null) gestureInput.SetStageControlsAvailable(!preparing);
     }
 
     private void RefreshAudioStatus()

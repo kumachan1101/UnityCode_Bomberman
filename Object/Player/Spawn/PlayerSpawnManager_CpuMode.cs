@@ -137,6 +137,8 @@ public class PlayerPowerManager_CpuMode: PlayerPowerManager
 
 public class PlayerSpawnManager_CpuMode : PlayerSpawnManager {
 
+    private int nextReadoutPlayerNo = 2;
+
     protected override void InitEvent (){
         eventDispatcher = GameObject.Find("EventDispatcher").GetComponent<EventDispatcher>();
         eventDispatcher.RegisterListener<CompleteBlockCreateEvent>(OnCompleteBlockCreateEvent);
@@ -175,9 +177,11 @@ public class PlayerSpawnManager_CpuMode : PlayerSpawnManager {
     }
 
     private void SpawnPlayers(int iPlayerCnt) {
+        nextReadoutPlayerNo = iPlayerCnt + 1;
         for (int i = 1; i <= iPlayerCnt; i++) {
-            int playerNo = DeterminePlayerNumber(i);
-            SpawnPlayer(playerNo);
+            int teamNo = DeterminePlayerNumber(i);
+            Vector3 position = cPlayerPositionManager.GetPlayerPosition(i - 1);
+            CreateAndSetupPlayer(teamNo, i, position, PlayerFactorySelector.GetFactory(teamNo));
         }
     }
 
@@ -198,18 +202,18 @@ public class PlayerSpawnManager_CpuMode : PlayerSpawnManager {
 
     public override void SpawnDummyPlayer(int playerNo, Vector3 position)
     {
-        var cpuFactory = new CpuPlayerFactory(); // BaseFactory を使う
-        CreateAndSetupPlayer(playerNo, position, cpuFactory);
+        CreateAndSetupPlayer(playerNo, nextReadoutPlayerNo++, position, new CpuPlayerFactory());
     }
 
     public override void SpawnPlayer(int playerNo)
     {
         Vector3 position = cPlayerPositionManager.GetPlayerPosition(playerNo - 1); // プレイヤー位置を取得
         var factory = PlayerFactorySelector.GetFactory(playerNo);
-        CreateAndSetupPlayer(playerNo, position, factory);
+        CreateAndSetupPlayer(playerNo, playerNo, position, factory);
     }
     // プレイヤーとキャンバスを設定するメソッド
-    private void CreateAndSetupPlayer(int playerNo, Vector3 position, IPlayerFactory playerFactory)
+    private void CreateAndSetupPlayer(int playerNo, int readoutNo, Vector3 position,
+        IPlayerFactory playerFactory)
     {
         string canvasName = "";
         string playerName = "";
@@ -217,13 +221,13 @@ public class PlayerSpawnManager_CpuMode : PlayerSpawnManager {
 
         PlayerObjectGenerator generator = new PlayerObjectGenerator();
         GameObject canvas = generator.InstantiateCanvas("CanvasPowerGage");
-        SetupCanvas(canvas, playerNo); // キャンバスの設定
+        SetupCanvas(canvas, playerNo, readoutNo);
 
         GameObject player = playerFactory.CreatePlayer(playerName, position);
         SetupPlayer(player, canvas.GetInstanceID()); // プレイヤーの設定
     }
 
-    private void SetupCanvas(GameObject canvas, int playerNo)
+    private void SetupCanvas(GameObject canvas, int playerNo, int readoutNo)
     {
         if (canvas == null)
         {
@@ -234,6 +238,7 @@ public class PlayerSpawnManager_CpuMode : PlayerSpawnManager {
         var powerGageSlider = canvas.GetComponent<PowerGage_Slider>();
         if (powerGageSlider != null)
         {
+            powerGageSlider.SetReadoutPlayerNo(readoutNo);
             powerGageSlider.SetPlayerNo(playerNo);
         }
         else

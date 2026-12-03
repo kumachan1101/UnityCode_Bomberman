@@ -8,6 +8,7 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 	private int iPlayerCnt;
 	private int iPlayerNo;
 	private int iPlayerNo_before;
+	private int readoutPlayerNo;
 
     public void OnPhotonInstantiate(PhotonMessageInfo info)
     {
@@ -27,6 +28,12 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 	public int GetPlayerNo(){
 		return iPlayerNo;
 	}
+	public int ReadoutPlayerNo => readoutPlayerNo > 0 ? readoutPlayerNo : iPlayerNo;
+	public void SetReadoutPlayerNo(int playerNo)
+	{
+		readoutPlayerNo = playerNo;
+		RefreshReadout();
+	}
 	public int GetPlayerPosition(){
 		return iPlayerCnt;
 	}
@@ -37,7 +44,7 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 			if (this is PowerGage_Slider_Tower) return false;
 			PhotonView view = GetComponent<PhotonView>();
 			if (view != null && view.ViewID != 0) return view.IsMine;
-			return iPlayerNo <= 1;
+			return ReadoutPlayerNo <= 1;
 		}
 	}
 
@@ -81,7 +88,7 @@ public class PowerGage_Slider : MonoBehaviourPunCallbacks, IPunInstantiateMagicC
 		if (powerReadout == null) return;
 		string identity = this is PowerGage_Slider_Tower
 			? "T" + Mathf.Max(1, iPlayerNo)
-			: IsLocalGauge ? "YOU" : "P" + Mathf.Max(1, iPlayerNo);
+			: IsLocalGauge ? "YOU" : "P" + Mathf.Max(1, ReadoutPlayerNo);
 		int current = Mathf.Max(0, Mathf.CeilToInt(cSlider.value));
 		int maximum = Mathf.Max(1, Mathf.CeilToInt(cSlider.maxValue));
 		powerReadout.text = identity + "  POWER  " + current + " / " + maximum;

@@ -179,6 +179,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private BombButtonVisualFeedback bombFeedback;
     private RectTransform joystickArea;
     private bool gestureModeEnabled;
+    private bool stageControlsAvailable = true;
     private int lastInputScreenWidth;
     private int lastInputScreenHeight;
 
@@ -200,14 +201,13 @@ public sealed class TouchGestureInputController : MonoBehaviour
         lastInputScreenWidth = Screen.width;
         lastInputScreenHeight = Screen.height;
         // Unity 2021 WebGL does not consistently forward pointer-drag callbacks to
-        // the legacy joystick. Use the direct pointer stream on every platform;
-        // the visible joystick and BOMB button still explain the controls.
+        // the legacy joystick. Use the direct pointer stream on every platform.
         SetGestureMode(true);
     }
 
     private void Update()
     {
-        if (!gestureModeEnabled) return;
+        if (!gestureModeEnabled || !stageControlsAvailable) return;
 
         if (Screen.width != lastInputScreenWidth ||
             Screen.height != lastInputScreenHeight)
@@ -266,11 +266,19 @@ public sealed class TouchGestureInputController : MonoBehaviour
         // Keep the joystick raycastable as a second input path. Some WebGL
         // browsers report UI pointer events more reliably than Input.touch, while
         // others do the opposite; both paths write the same movement vector.
-        SetControlState(transform.Find("JoystickPlayer"), true, true);
+        SetControlState(joystickArea, stageControlsAvailable, stageControlsAvailable);
         SetControlState(transform.Find("bom"), false, false);
 
         if (joystickController != null)
             joystickController.SetGestureControlEnabled(enabled);
+        ResetInput();
+    }
+
+    public void SetStageControlsAvailable(bool available)
+    {
+        if (stageControlsAvailable == available) return;
+        stageControlsAvailable = available;
+        SetControlState(joystickArea, available, available);
         ResetInput();
     }
 

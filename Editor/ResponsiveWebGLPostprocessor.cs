@@ -8,8 +8,8 @@ using UnityEngine;
 public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
-    public const string PublicReleaseDate = "2026-12-02";
-    public const string PublicVersion = "1.10.3";
+    public const string PublicReleaseDate = "2026-12-03";
+    public const string PublicVersion = "1.10.4";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
@@ -27,7 +27,9 @@ public static class ResponsiveWebGLPostprocessor
         if (!File.Exists(indexPath) || !File.Exists(stylePath))
             throw new FileNotFoundException("The WebGL template output is incomplete.");
 
-        File.WriteAllText(indexPath, MakeIndexResponsive(File.ReadAllText(indexPath)));
+        string index = MakeIndexResponsive(File.ReadAllText(indexPath));
+        File.WriteAllText(indexPath, index.Replace("TemplateData/style.css",
+            "TemplateData/style.css?v=" + PublicVersion));
         File.WriteAllText(stylePath, MakeStyleResponsive(File.ReadAllText(stylePath)));
         CopyBrowserAudioAssets(outputPath);
         Debug.Log("[ResponsiveWebGLPostprocessor] Added mobile resize, orientation and safe-area handling.");
@@ -76,8 +78,6 @@ public static class ResponsiveWebGLPostprocessor
       var bombermanWebEffectBuffers = {};
       var bombermanWebEffectLoadPromise = null;
       var bombermanEffectAudioContext = null;
-      var bombermanBrowserReadyRequested = false;
-      var bombermanBrowserReadyPlayed = false;
       var bombermanWebEffectLastPlayed = {};
       var bombermanWebEffectPlayCount = {};
 
@@ -146,19 +146,7 @@ public static class ResponsiveWebGLPostprocessor
         }
       };
 
-      function playBombermanBrowserReady() {
-        if (!bombermanBrowserReadyRequested || bombermanBrowserReadyPlayed) return;
-        if (window.bombermanPlayWebEffect(2, 1)) {
-          bombermanBrowserReadyPlayed = true;
-          console.log('[BombermanAudio] Browser WAV ready and audible');
-        }
-      }
-
-      function loadBombermanWebEffects(playReady) {
-        bombermanBrowserReadyRequested =
-          bombermanBrowserReadyRequested || !!playReady;
-        var context = getBombermanEffectContext(true);
-        if (!context) return;
+      function loadBombermanWebEffects(context) {
         if (!bombermanWebEffectLoadPromise) {
           bombermanWebEffectLoadPromise = Promise.all(
             Object.keys(bombermanWebEffectFiles).map(function(key) {
@@ -172,12 +160,12 @@ public static class ResponsiveWebGLPostprocessor
             })
           ).then(function() {
             console.log('[BombermanAudio] Browser WAV effects loaded');
-            playBombermanBrowserReady();
+            if (context.state === 'running')
+              notifyBombermanAudio('ConfirmBrowserAudioRunning');
           }).catch(function(error) {
+            bombermanWebEffectLoadPromise = null;
             console.warn('[BombermanAudio] Browser WAV load failed: ' + error);
           });
-        } else {
-          bombermanWebEffectLoadPromise.then(playBombermanBrowserReady);
         }
       }
 
@@ -194,7 +182,6 @@ public static class ResponsiveWebGLPostprocessor
       function resumeBombermanWebAudio(event) {
         var trustedStart = !!event;
         if (trustedStart) {
-          notifyBombermanAudio('EnableAudioFromBrowserGesture');
           if (canvas && canvas.focus) {
             if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
             try { canvas.focus({ preventScroll: true }); }
@@ -207,12 +194,11 @@ public static class ResponsiveWebGLPostprocessor
           notifyBombermanAudio('UnlockAudioFromBrowserGesture');
           return;
         }
-        loadBombermanWebEffects(trustedStart);
+        loadBombermanWebEffects(context);
 
         var confirmReady = function() {
           window.bombermanAudioContextState = context.state;
           if (context.state === 'running') {
-            playBombermanBrowserReady();
             notifyBombermanAudio('ConfirmBrowserAudioRunning');
           }
         };
@@ -272,7 +258,7 @@ public static class ResponsiveWebGLPostprocessor
         window.setTimeout(resizeMobileCanvas, 250);
       }
 
-      if (isMobileDevice()) {";
+      if (isMobileDevice() || window.matchMedia('(max-width: 700px)').matches) {";
         RequireContains(html, oldCondition, "mobile device condition");
         html = html.Replace(oldCondition, helpers);
 
@@ -319,8 +305,8 @@ public static class ResponsiveWebGLPostprocessor
         string publicInfo =
             "    <div id=\"release-info\" aria-label=\"公開情報\">" +
             "公開日: " + PublicReleaseDate + " / v" + PublicVersion + "</div>\n" +
-            "    <script>(function(){var f=document.querySelector('#unity-footer');" +
-            "var r=document.querySelector('#release-info');if(f&&r)f.appendChild(r);})();</script>\n" +
+            "    <script>(function(){var c=document.querySelector('#unity-container');" +
+            "var r=document.querySelector('#release-info');if(c&&r)c.appendChild(r);})();</script>\n" +
             bodyClose;
         RequireContains(html, bodyClose, "body closing tag");
         html = html.Replace(bodyClose, publicInfo);
@@ -339,6 +325,8 @@ public static class ResponsiveWebGLPostprocessor
 html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
 #unity-container.unity-mobile {
   position: fixed;
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   box-sizing: border-box;
   margin: 0;
   padding-top: env(safe-area-inset-top, 0px);
@@ -348,6 +336,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
 }
 .unity-mobile #unity-canvas {
   display: block;
+  grid-area: 1 / 1;
   width: 100% !important;
   height: 100% !important;
   touch-action: none;
@@ -355,9 +344,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
 #release-info {
   position: absolute;
   z-index: 20;
-  top: 50%;
+  bottom: 7px;
   right: 58px;
-  transform: translateY(-50%);
   padding: 4px 8px;
   border: 1px solid rgba(255,255,255,.28);
   border-radius: 7px;
@@ -367,8 +355,13 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
   text-align: right;
   pointer-events: none;
 }
-@media (max-width: 700px) {
-  #release-info { display: none; }
+.unity-mobile #release-info {
+  position: static;
+  grid-area: 2 / 1;
+  justify-self: end;
+  margin: 3px 6px;
+  padding: 2px 6px;
+  font-size: 10px;
 }
 ";
     }

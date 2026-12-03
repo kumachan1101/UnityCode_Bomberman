@@ -264,29 +264,17 @@ public class SoundManager : MonoBehaviour
             WebAudioContextRunning + ", unlocked=" + AudioUnlocked);
     }
 
-    // The page-level "start audio" button is an explicit request to hear sound.
-    // Restore a previously persisted mute as well as resuming the browser context;
-    // otherwise the page can say audio is ON while every Unity AudioSource is muted.
+    // Older pages may still send this message on ordinary input.
     public void EnableAudioFromBrowserGesture()
     {
-        ApplySoundEnabled(true);
-        PlayerPrefs.SetInt(SoundEnabledPreference, 1);
-        PlayerPrefs.Save();
-#if UNITY_WEBGL && !UNITY_EDITOR
-        WebAudioContextRunning = BombermanResumeWebAudio() != 0;
-#else
-        WebAudioContextRunning = true;
-#endif
-        UnlockAudioFromUserGesture();
-        if (WebAudioContextRunning) PlayAudioReadyFeedback();
-        Debug.Log("[BombermanAudio] Browser audio enabled; enabled=" +
-            IsSoundEnabled + ", running=" + WebAudioContextRunning);
+        UnlockAudioFromBrowserGesture();
     }
 
     // Kept for compatibility with existing scenes/tests from older builds.
     public void EnableAudioFromBrowserButton()
     {
-        EnableAudioFromBrowserGesture();
+        SetSoundEnabled(true);
+        UnlockAudioFromBrowserGesture();
     }
 
     // Called by the generated page after AudioContext.resume() resolves. Keeping
@@ -305,7 +293,12 @@ public class SoundManager : MonoBehaviour
     {
         if (audioReadyFeedbackPlayed || !IsSoundEnabled || audioSource == null ||
             audioReadyClip == null) return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // The page confirms once more after decoding the WAV buffers.
+        if (BombermanPlayWebEffect(2, AudioReadyVolumeScale) == 0) return;
+#else
         audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
+#endif
         audioReadyFeedbackPlayed = true;
     }
 

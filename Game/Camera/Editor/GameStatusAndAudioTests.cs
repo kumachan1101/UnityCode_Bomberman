@@ -1,8 +1,10 @@
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 
@@ -56,6 +58,74 @@ public sealed class GameStatusAndAudioTests
             Is.EqualTo("STAGE 3/5  •  CONVEYOR CROSS  •  ONLINE TOWER"));
         Assert.That(GameStatusHudController.FormatStageTitle("LOCAL BATTLE", 0, 0),
             Is.EqualTo("STAGE 1/1  •  CLASSIC  •  LOCAL BATTLE"));
+    }
+
+    [UnityTest]
+    public IEnumerator PreparingStageShowsNoticeAndEnablesJoystickAfterBlockPlacement()
+    {
+        GameObject dispatcherObject = new GameObject("EventDispatcher");
+        EventDispatcher dispatcher = dispatcherObject.AddComponent<EventDispatcher>();
+        GameObject managerObject = new GameObject("GameManager");
+        managerObject.AddComponent<GameManager>();
+        GameObject canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+        GameObject joystick = new GameObject("JoystickPlayer", typeof(RectTransform));
+        joystick.transform.SetParent(canvas.transform, false);
+        canvas.AddComponent<TouchGestureInputController>();
+        GameStatusHudController hud = canvas.AddComponent<GameStatusHudController>();
+        Transform preparing = canvas.transform.Find("PreparingStage");
+        CanvasGroup joystickInput = joystick.GetComponent<CanvasGroup>();
+
+        Assert.That(preparing.gameObject.activeSelf, Is.True);
+        Assert.That(joystickInput.alpha, Is.Zero);
+        Assert.That(joystickInput.blocksRaycasts, Is.False);
+
+        dispatcher.DispatchEvent(new CompleteBlockCreateEvent());
+        hud.RefreshNow();
+        Assert.That(preparing.gameObject.activeSelf, Is.False);
+        Assert.That(joystickInput.alpha, Is.EqualTo(1f));
+        Assert.That(joystickInput.blocksRaycasts, Is.True);
+
+        Object.Destroy(canvas);
+        Object.Destroy(managerObject);
+        Object.Destroy(dispatcherObject);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator LocalBattleLoadsEachStageWithItsOwnFieldRules()
+    {
+        yield return SceneManager.LoadSceneAsync("GameTitle");
+        GameManager manager = Object.FindObjectOfType<GameManager>();
+        Assert.That(manager, Is.Not.Null);
+        int[] expectedCrateRanges = { 5, 3, 6, 4, 3 };
+
+        for (int stage = 1; stage <= expectedCrateRanges.Length; stage++)
+        {
+            if (stage == 1) manager.SwitchGameScene();
+            else manager.GameWin();
+
+            float deadline = Time.realtimeSinceStartup + 25f;
+            StageVariationDirector field = Object.FindObjectOfType<StageVariationDirector>();
+            while ((field == null || field.ActiveProfile?.Stage != stage || !manager.GetSetUp()) &&
+                Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                field = Object.FindObjectOfType<StageVariationDirector>();
+            }
+
+            yield return null;
+            Assert.That(manager.GetSetUp(), Is.True, $"Stage {stage} did not finish preparing.");
+            Assert.That(manager.GetCurrentStage(), Is.EqualTo(stage));
+            Assert.That(field, Is.Not.Null);
+            Assert.That(field.ActiveProfile.Stage, Is.EqualTo(stage));
+            Assert.That(field.ActiveProfile.BrokenBlockRandomRange, Is.EqualTo(expectedCrateRanges[stage - 1]));
+            Assert.That(field.ConveyorCount > 0, Is.EqualTo(stage >= 3));
+
+            PowerGage_Slider[] gauges = Object.FindObjectsOfType<PowerGage_Slider>();
+            int[] numbers = gauges.Select(gauge => gauge.ReadoutPlayerNo).ToArray();
+            Assert.That(gauges.Length, Is.GreaterThanOrEqualTo(4));
+            Assert.That(numbers, Is.Unique);
+        }
     }
 
     [UnityTest]
@@ -542,6 +612,11 @@ public sealed class GameStatusAndAudioTests
         Assert.That(slider.fillRect.GetComponent<Image>().color.g,
             Is.GreaterThan(0.85f));
 
+        gauge.SetReadoutPlayerNo(6);
+        Assert.That(gauge.PowerReadoutText, Is.EqualTo("P6  POWER  5 / 8"));
+        Assert.That(gauge.GetPlayerNo(), Is.EqualTo(3),
+            "A CPU's scoreboard number must not change its team color.");
+
         Object.Destroy(canvasObject);
         yield return null;
     }
@@ -612,7 +687,15 @@ public sealed class GameStatusAndAudioTests
         Assert.That(sound.PlaySoundEffect("GETITEM"), Is.False);
         Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeBlock + 1));
 
-        sound.EnableAudioFromBrowserButton();
+        sound.UnlockAudioFromBrowserGesture();
+        sound.ConfirmBrowserAudioRunning();
+        sound.EnableAudioFromBrowserGesture();
+        hud.RefreshNow();
+        Assert.That(hud.AudioButtonText, Is.EqualTo("SOUND OFF"));
+        Assert.That(PlayerPrefs.GetInt(SoundManager.SoundEnabledPreference), Is.Zero);
+        Assert.That(sound.PlaySoundEffect("GETITEM"), Is.False);
+
+        soundButton.onClick.Invoke();
         hud.RefreshNow();
         Assert.That(sound.IsSoundEnabled, Is.True);
         Assert.That(sound.GetComponent<AudioSource>().mute, Is.False);

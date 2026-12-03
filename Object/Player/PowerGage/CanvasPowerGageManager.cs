@@ -17,8 +17,8 @@ public class CanvasPowerGageManager
         // ソート: Canvas をプレイヤー番号順に並べ替え
         canvasPowerGages.Sort((a, b) =>
         {
-            int noA = a.GetComponent<PowerGage_Slider>().GetPlayerNo();
-            int noB = b.GetComponent<PowerGage_Slider>().GetPlayerNo();
+            int noA = a.GetComponent<PowerGage_Slider>().ReadoutPlayerNo;
+            int noB = b.GetComponent<PowerGage_Slider>().ReadoutPlayerNo;
             return noA.CompareTo(noB);
         });
 
