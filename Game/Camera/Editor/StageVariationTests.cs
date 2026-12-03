@@ -72,8 +72,14 @@ public class StageVariationTests
             ObjMove[] movers = field.GetComponentsInChildren<ObjMove>();
             Assert.That(movers.Length, Is.EqualTo(director.ConveyorCount));
             Assert.That(movers.All(mover => mover.GetComponent<Collider>().isTrigger), Is.True);
+            GameObject ground = Resources.Load<GameObject>("Ground");
+            BoxCollider groundCollider = ground.GetComponent<BoxCollider>();
+            float groundTop = (groundCollider.center.y + groundCollider.size.y * 0.5f) *
+                ground.transform.localScale.y;
             Assert.That(movers.All(mover =>
-                mover.transform.Find("DirectionArrow") != null), Is.True);
+                mover.transform.Find("DirectionArrow").position.y > groundTop), Is.True);
+            Assert.That(movers.All(mover => mover.transform.Find("ConveyorPlate")
+                .GetComponent<Renderer>().bounds.max.y > groundTop), Is.True);
         }
         finally
         {

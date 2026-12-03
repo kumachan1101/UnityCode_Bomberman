@@ -19,6 +19,7 @@ public abstract class BlockCreateManager : MonoBehaviourPunCallbacks
     protected FixedWallBlockManager fixedWallBlockManager;
     protected BrokenBlockManager brokenBlockManager;
     protected ObjMoveBlockManager objMoveBlockManager;
+    protected StageVariationDirector stageDirector;
     protected virtual void InsObjMove_RPC(int x, int y, int z, Library_Base.Direction randomDirection) { }
 
     protected EventDispatcher eventDispatcher;
@@ -44,6 +45,7 @@ public abstract class BlockCreateManager : MonoBehaviourPunCallbacks
         blockCreationCompleted = true;
         var vEvent = new CompleteBlockCreateEvent();
         eventDispatcher.DispatchEvent(vEvent);
+        if (stageDirector != null) stageDirector.StartSlidingBlocks();
     }
 
     /// <summary>
@@ -151,7 +153,8 @@ public abstract class BlockCreateManager : MonoBehaviourPunCallbacks
 
     public bool IsAllWall(Vector3 v3)
     {
-        return fixedWallBlockManager.HasFixedWallAt(v3) || fixedWallBlockManager.HasWallAt(v3);
+        return fixedWallBlockManager.HasFixedWallAt(v3) || fixedWallBlockManager.HasWallAt(v3) ||
+               (stageDirector != null && stageDirector.SlidingBlockOccupies(v3));
     }
 
     public bool IsMatchObjMove(Vector3 targetPosition)
@@ -292,13 +295,15 @@ public class BrokenBlockManager : MonoBehaviourPunCallbacks
 
     private IEnumerator AddBrokenBlockCoroutine(int randomRangeMax, Action onCompleted)
     {
+        StageVariationDirector stage = GetComponent<StageVariationDirector>();
         int y = 1;
         for (int x = 0; x < GameManager.xmax; x++)
         {
             for (int z = 0; z < GameManager.zmax; z++)
             {
                 Vector3 v3 = new Vector3(x, y, z);
-                if (false == Library_Base.IsGameObjectAtPosition(v3))
+                if ((stage == null || !stage.ReservesCrateCell(x, z)) &&
+                    !Library_Base.IsGameObjectAtPosition(v3))
                 {
                     int iRand = UnityEngine.Random.Range(0, randomRangeMax);
                     if (0 == iRand)

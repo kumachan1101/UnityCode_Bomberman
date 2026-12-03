@@ -8,6 +8,9 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
 
     private const float Margin = 44f;
     private const float Gap = 40f;
+    private const float StagePickerHeight = 92f;
+    private const float StagePickerGap = 25f;
+    private const float StagePickerSpace = StagePickerHeight + StagePickerGap;
     private const float RefreshInterval = 0.25f;
     private static readonly string[] ButtonNames =
     {
@@ -18,9 +21,13 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
     private int lastScreenHeight = -1;
     private Rect lastSafeArea;
     private float nextRefreshTime;
+    private RectTransform stagePicker;
+    private Text stagePreviewText;
+    public int SelectedLocalStage { get; private set; } = 1;
 
     private void OnEnable()
     {
+        if (stagePicker == null) BuildStagePicker();
         RefreshLayout();
     }
 
@@ -76,6 +83,18 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
             }
         }
 
+        if (stagePicker != null)
+        {
+            float buttonRowsHeight = portrait ? 4f * buttonSize.y + 3f * Gap
+                : 2f * buttonSize.y + Gap;
+            Vector2 safeCenter = new Vector2((safeInsets.x - safeInsets.y) * 0.5f,
+                (safeInsets.w - safeInsets.z) * 0.5f);
+            float width = portrait ? buttonSize.x : 2f * buttonSize.x + Gap;
+            stagePicker.sizeDelta = new Vector2(width, StagePickerHeight);
+            stagePicker.anchoredPosition =
+                safeCenter + Vector2.up * ((buttonRowsHeight + StagePickerGap) * 0.5f);
+        }
+
         lastScreenWidth = Screen.width;
         lastScreenHeight = Screen.height;
         lastSafeArea = Screen.safeArea;
@@ -91,8 +110,8 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
             ? availableWidth - Margin * 2f
             : (availableWidth - Margin * 2f - Gap) * 0.5f;
         float maxHeight = portrait
-            ? (availableHeight - Margin * 2f - Gap * 3f) * 0.25f
-            : (availableHeight - Margin * 2f - Gap) * 0.5f;
+            ? (availableHeight - Margin * 2f - Gap * 3f - StagePickerSpace) * 0.25f
+            : (availableHeight - Margin * 2f - Gap - StagePickerSpace) * 0.5f;
         return new Vector2(
             Mathf.Clamp(PreferredButtonSize.x, 180f, Mathf.Max(180f, maxWidth)),
             Mathf.Clamp(PreferredButtonSize.y, 72f, Mathf.Max(72f, maxHeight)));
@@ -107,7 +126,7 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
         float safeTop = canvasSize.y - safeInsets.z;
         Vector2 safeCenter = new Vector2(
             (safeLeft + safeRight - canvasSize.x) * 0.5f,
-            (safeBottom + safeTop - canvasSize.y) * 0.5f);
+            (safeBottom + safeTop - canvasSize.y - StagePickerSpace) * 0.5f);
 
         if (portrait)
         {
@@ -121,5 +140,74 @@ public sealed class ResponsiveTitleUiController : MonoBehaviour
         return safeCenter + new Vector2(
             (column - 0.5f) * (buttonSize.x + Gap),
             (0.5f - row) * (buttonSize.y + Gap));
+    }
+
+    private void BuildStagePicker()
+    {
+        GameObject panel = new GameObject("LocalStagePicker",
+            typeof(RectTransform), typeof(Image));
+        stagePicker = panel.GetComponent<RectTransform>();
+        stagePicker.SetParent(transform, false);
+        stagePicker.anchorMin = stagePicker.anchorMax = new Vector2(0.5f, 0.5f);
+        Image background = panel.GetComponent<Image>();
+        background.color = new Color(0.035f, 0.075f, 0.13f, 1f);
+        background.raycastTarget = false;
+
+        stagePreviewText = CreatePickerText("SelectedStage", stagePicker);
+        stagePreviewText.rectTransform.offsetMin = new Vector2(74f, 5f);
+        stagePreviewText.rectTransform.offsetMax = new Vector2(-74f, -5f);
+        CreateStageArrow("PreviousStage", "<", -1);
+        CreateStageArrow("NextStage", ">", 1);
+        RefreshStagePreview();
+    }
+
+    private void CreateStageArrow(string name, string label, int delta)
+    {
+        GameObject arrow = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+        RectTransform rect = arrow.GetComponent<RectTransform>();
+        rect.SetParent(stagePicker, false);
+        rect.anchorMin = rect.anchorMax = new Vector2(delta < 0 ? 0f : 1f, 0.5f);
+        rect.sizeDelta = new Vector2(68f, StagePickerHeight);
+        rect.anchoredPosition = new Vector2(-delta * 34f, 0f);
+        Image image = arrow.GetComponent<Image>();
+        image.color = new Color(0.08f, 0.22f, 0.39f, 1f);
+        Button button = arrow.GetComponent<Button>();
+        button.targetGraphic = image;
+        button.onClick.AddListener(() =>
+        {
+            int count = GameManager.StageLimit;
+            SelectedLocalStage = (SelectedLocalStage - 1 + delta + count) % count + 1;
+            RefreshStagePreview();
+        });
+        CreatePickerText("Arrow", rect).text = label;
+    }
+
+    private void RefreshStagePreview()
+    {
+        StageVariationProfile profile = StageVariationRules.GetProfile(SelectedLocalStage);
+        stagePreviewText.text = "LOCAL STAGE " + SelectedLocalStage + "/" +
+            GameManager.StageLimit + "  •  " + profile.DisplayName +
+            "\n" + StageVariationRules.DescribeLocalStage(profile.Gimmick);
+    }
+
+    private static Text CreatePickerText(string name, RectTransform parent)
+    {
+        GameObject label = new GameObject(name, typeof(RectTransform), typeof(Text));
+        RectTransform rect = label.GetComponent<RectTransform>();
+        rect.SetParent(parent, false);
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = rect.offsetMax = Vector2.zero;
+        Text text = label.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        text.fontStyle = FontStyle.Bold;
+        text.fontSize = 26;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 14;
+        text.resizeTextMaxSize = 26;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = Color.white;
+        text.raycastTarget = false;
+        return text;
     }
 }

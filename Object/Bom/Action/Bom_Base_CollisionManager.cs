@@ -48,7 +48,8 @@ public class Bom_Base_CollisionManager : MonoBehaviour
         Transform current = candidate.transform;
         while (current != null)
         {
-            if (current.GetComponent<Bom_Base>() != null)
+            if (current.GetComponent<Bom_Base>() != null ||
+                current.GetComponent<StageSlidingBlock>() != null)
             {
                 return true;
             }

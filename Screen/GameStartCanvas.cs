@@ -1,12 +1,12 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 public class GameStartCanvas : MonoBehaviour
 {
     public void LoadGameScene()
     {
         GameManager cGameManager = GameObject.Find("GameManager").GetComponent<GameManager>();
-        cGameManager.SwitchGameScene();
+        ResponsiveTitleUiController title = GetComponent<ResponsiveTitleUiController>();
+        cGameManager.StartLocalStage(title != null ? title.SelectedLocalStage : 1);
     }
     public void LoadGameOnline()
     {

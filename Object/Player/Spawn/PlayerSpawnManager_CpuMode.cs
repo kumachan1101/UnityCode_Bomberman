@@ -91,8 +91,11 @@ public class PlayerPositionManager_CpuMode : PlayerPositionManager {
 
         // プレイヤー位置のリストを初期化
         playerPositions = new Vector3[playerCount];
+        StageVariationDirector stage = GetComponent<StageVariationDirector>();
+        Vector3? localSpawn = stage != null ? stage.LocalSpawn : null;
+        if (localSpawn.HasValue) playerPositions[0] = localSpawn.Value;
 
-        for (int i = 0; i < playerCount; i++)
+        for (int i = localSpawn.HasValue ? 1 : 0; i < playerCount; i++)
         {
             Vector3 randomPosition;
 
@@ -104,7 +107,10 @@ public class PlayerPositionManager_CpuMode : PlayerPositionManager {
                     0.5f,
                     Random.Range(3, zmax - 3)
                 );
-            } while (IsPositionOccupied(randomPosition));
+            } while ((stage != null && stage.IsSlidingRailCell(randomPosition)) ||
+                (localSpawn.HasValue &&
+                 (randomPosition - localSpawn.Value).sqrMagnitude < 9f) ||
+                IsPositionOccupied(randomPosition));
 
             playerPositions[i] = randomPosition;
         }

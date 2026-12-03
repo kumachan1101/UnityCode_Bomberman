@@ -3,6 +3,7 @@ using UnityEngine.SceneManagement;
 
 public class GameManager : MonoBehaviour
 {
+    public const int StageLimit = 5;
     private static GameManager instance = null;
     private BaseScreenManager currentScreenManager;
 
@@ -106,7 +107,7 @@ public class GameManager : MonoBehaviour
 
     private int GetMaxStage()
     {
-        return 5;
+        return StageLimit;
     }
 
     public void GameTowerWin()
@@ -192,6 +193,12 @@ public class GameManager : MonoBehaviour
     {
         iStage = NextStage();
         SceneManager.LoadScene("GameScene");
+    }
+
+    public void StartLocalStage(int stage)
+    {
+        iStage = Mathf.Clamp(stage, 1, GetStageCount()) - 1;
+        SwitchGameScene();
     }
     
     public void SwitchGameOnline()

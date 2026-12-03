@@ -16,6 +16,7 @@ public class PlayerMovement : MonoBehaviour
     private PhotonView photonView;
     private Vector3 requestedDirection;
     private Vector3 floorVelocity;
+    private float maximumFloorSpeed;
     private readonly HashSet<ObjMove> pushingFloors = new HashSet<ObjMove>();
     private bool requiresLocalOwnership;
     private bool wasLocallyControlled;
@@ -76,7 +77,11 @@ public class PlayerMovement : MonoBehaviour
     public void QueueFloorVelocity(ObjMove floor, Vector3 velocity)
     {
         if (isActiveAndEnabled && pushingFloors.Add(floor))
-            floorVelocity += Vector3.ProjectOnPlane(velocity, Vector3.up);
+        {
+            Vector3 horizontalVelocity = Vector3.ProjectOnPlane(velocity, Vector3.up);
+            floorVelocity += horizontalVelocity;
+            maximumFloorSpeed = Mathf.Max(maximumFloorSpeed, horizontalVelocity.magnitude);
+        }
     }
 
     private void OnDisable()
@@ -87,6 +92,7 @@ public class PlayerMovement : MonoBehaviour
     private void ClearFloorPush()
     {
         floorVelocity = Vector3.zero;
+        maximumFloorSpeed = 0f;
         pushingFloors.Clear();
     }
 
@@ -112,7 +118,8 @@ public class PlayerMovement : MonoBehaviour
             playerRigidbody.position = position;
         }
 
-        Vector3 desiredVelocity = requestedDirection * moveSpeed + floorVelocity;
+        Vector3 desiredVelocity = requestedDirection * moveSpeed +
+            Vector3.ClampMagnitude(floorVelocity, maximumFloorSpeed);
         ClearFloorPush();
         float fixedDeltaTime = Mathf.Max(Time.fixedDeltaTime, Mathf.Epsilon);
         Vector3 displacement = desiredVelocity * fixedDeltaTime;

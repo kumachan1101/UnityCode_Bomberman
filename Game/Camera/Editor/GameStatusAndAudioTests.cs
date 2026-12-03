@@ -120,12 +120,51 @@ public sealed class GameStatusAndAudioTests
             Assert.That(field.ActiveProfile.Stage, Is.EqualTo(stage));
             Assert.That(field.ActiveProfile.BrokenBlockRandomRange, Is.EqualTo(expectedCrateRanges[stage - 1]));
             Assert.That(field.ConveyorCount > 0, Is.EqualTo(stage >= 3));
+            Assert.That(field.SlidingBlockCount, Is.EqualTo(stage == 2 ? 3 : 0));
 
             PowerGage_Slider[] gauges = Object.FindObjectsOfType<PowerGage_Slider>();
             int[] numbers = gauges.Select(gauge => gauge.ReadoutPlayerNo).ToArray();
             Assert.That(gauges.Length, Is.GreaterThanOrEqualTo(4));
             Assert.That(numbers, Is.Unique);
         }
+    }
+
+    [UnityTest]
+    public IEnumerator TitlePickerStartsStageTwoAndSlidingBlocksChangeBlockedCells()
+    {
+        yield return SceneManager.LoadSceneAsync("GameTitle");
+        GameObject title = GameObject.Find("GameStartCanvas");
+        Assert.That(title, Is.Not.Null);
+        Button next = title.transform.Find("LocalStagePicker/NextStage").GetComponent<Button>();
+        next.onClick.Invoke();
+        Assert.That(title.GetComponent<ResponsiveTitleUiController>().SelectedLocalStage,
+            Is.EqualTo(2));
+        title.transform.Find("LocalPlay").GetComponent<Button>().onClick.Invoke();
+
+        GameManager manager = Object.FindObjectOfType<GameManager>();
+        float deadline = Time.realtimeSinceStartup + 25f;
+        while (!manager.GetSetUp() && Time.realtimeSinceStartup < deadline)
+            yield return null;
+
+        Assert.That(manager.GetCurrentStage(), Is.EqualTo(2));
+        Assert.That(manager.GetSetUp(), Is.True);
+        StageVariationDirector field = Object.FindObjectOfType<StageVariationDirector>();
+        var blocks = field.GetComponentsInChildren<StageSlidingBlock>();
+        Assert.That(blocks.Length, Is.EqualTo(3));
+        var block = blocks[0];
+        var body = block.GetComponent<Rigidbody>();
+        Vector3 initial = body.position;
+        Vector3 nextCell = initial + Vector3.right;
+        Assert.That(field.ReservesCrateCell(Mathf.RoundToInt(nextCell.x),
+            Mathf.RoundToInt(nextCell.z)), Is.True);
+        Assert.That(field.SlidingBlockOccupies(initial), Is.True);
+
+        yield return new WaitForSeconds(0.7f);
+        Assert.That(body.position.x, Is.GreaterThan(initial.x + 0.7f));
+        Assert.That(field.SlidingBlockOccupies(initial), Is.False);
+        Assert.That(field.SlidingBlockOccupies(nextCell), Is.True);
+        Assert.That(field.GetComponent<BlockCreateManager>().IsBlockedForBomb(nextCell),
+            Is.True);
     }
 
     [UnityTest]

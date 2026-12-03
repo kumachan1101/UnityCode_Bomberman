@@ -6,9 +6,10 @@ public class BlockCreateManager_CpuMode : BlockCreateManager {
     void Start()
     {
         CreateFixedBlock();
-        StageVariationDirector director = gameObject.GetComponent<StageVariationDirector>();
-        if (director == null) director = gameObject.AddComponent<StageVariationDirector>();
-        director.Apply(GetStageProfile(), GameManager.xmax, GameManager.zmax);
+        stageDirector = gameObject.GetComponent<StageVariationDirector>();
+        if (stageDirector == null) stageDirector = gameObject.AddComponent<StageVariationDirector>();
+        stageDirector.Apply(GetStageProfile(), GameManager.xmax, GameManager.zmax,
+            localBattle: GetComponent<TowerSpawnManager>() == null);
         StartBlockCreation();
     }
 
