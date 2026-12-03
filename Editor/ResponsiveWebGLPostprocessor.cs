@@ -9,7 +9,7 @@ public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
     public const string PublicReleaseDate = "2026-12-03";
-    public const string PublicVersion = "1.10.4";
+    public const string PublicVersion = "1.10.5";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
@@ -78,13 +78,46 @@ public static class ResponsiveWebGLPostprocessor
       var bombermanWebEffectBuffers = {};
       var bombermanWebEffectLoadPromise = null;
       var bombermanEffectAudioContext = null;
+      var bombermanEffectOutput = null;
+      var bombermanSoundEnabled = false;
+      var bombermanAudioNeedsRecovery = false;
       var bombermanWebEffectLastPlayed = {};
       var bombermanWebEffectPlayCount = {};
 
+      window.bombermanSetWebSoundEnabled = function(enabled) {
+        bombermanSoundEnabled = enabled;
+        if (bombermanEffectOutput) {
+          bombermanEffectOutput.gain.value = enabled ? 1 : 0;
+        }
+        // Safari supports an explicit media playback session for Web Audio.
+        // Release that session whenever the player mutes the game.
+        try {
+          if (navigator.audioSession)
+            navigator.audioSession.type = enabled ? 'playback' : 'auto';
+        } catch (error) {}
+      };
+
       function getBombermanEffectContext(createIfMissing) {
+        if (createIfMissing && bombermanEffectAudioContext &&
+            (bombermanAudioNeedsRecovery || bombermanEffectAudioContext.state === 'closed')) {
+          var previous = bombermanEffectAudioContext;
+          bombermanEffectAudioContext = null;
+          bombermanEffectOutput = null;
+          bombermanWebEffectLastPlayed = {};
+          if (previous.state !== 'closed') previous.close().catch(function() {});
+        }
         if (!bombermanEffectAudioContext && createIfMissing) {
           var AudioContextClass = window.AudioContext || window.webkitAudioContext;
-          if (AudioContextClass) bombermanEffectAudioContext = new AudioContextClass();
+          if (AudioContextClass) {
+            try {
+              var context = new AudioContextClass();
+              bombermanEffectAudioContext = context;
+              bombermanAudioNeedsRecovery = false;
+              bombermanEffectOutput = context.createGain();
+              bombermanEffectOutput.gain.value = bombermanSoundEnabled ? 1 : 0;
+              bombermanEffectOutput.connect(context.destination);
+            } catch (error) {}
+          }
         }
         return bombermanEffectAudioContext || window.bombermanUnityAudioContext || null;
       }
@@ -110,7 +143,8 @@ public static class ResponsiveWebGLPostprocessor
       window.bombermanPlayWebEffect = function(effectId, volumeScale) {
         var context = getBombermanEffectContext(false);
         var buffer = bombermanWebEffectBuffers[effectId];
-        if (!context || context.state !== 'running' || !buffer) return false;
+        if (!bombermanSoundEnabled || !context || context.state !== 'running' || !buffer)
+          return false;
         try {
           var now = context.currentTime;
           if (bombermanWebEffectLastPlayed[effectId] &&
@@ -132,7 +166,7 @@ public static class ResponsiveWebGLPostprocessor
           compressor.release.value = 0.24;
           source.connect(gain);
           gain.connect(compressor);
-          compressor.connect(context.destination);
+          compressor.connect(bombermanEffectOutput || context.destination);
           source.start(0);
           bombermanWebEffectPlayCount[effectId] =
             (bombermanWebEffectPlayCount[effectId] || 0) + 1;
@@ -160,7 +194,8 @@ public static class ResponsiveWebGLPostprocessor
             })
           ).then(function() {
             console.log('[BombermanAudio] Browser WAV effects loaded');
-            if (context.state === 'running')
+            var current = getBombermanEffectContext(false);
+            if (current && current.state === 'running')
               notifyBombermanAudio('ConfirmBrowserAudioRunning');
           }).catch(function(error) {
             bombermanWebEffectLoadPromise = null;
@@ -180,13 +215,12 @@ public static class ResponsiveWebGLPostprocessor
       }
 
       function resumeBombermanWebAudio(event) {
-        var trustedStart = !!event;
-        if (trustedStart) {
-          if (canvas && canvas.focus) {
-            if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
-            try { canvas.focus({ preventScroll: true }); }
-            catch (focusError) { canvas.focus(); }
-          }
+        if (event && !event.isTrusted) return;
+        if (event && event.type === 'pointerdown' && event.pointerType === 'mouse' &&
+            event.target === canvas && document.activeElement !== canvas) {
+          if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
+          try { canvas.focus({ preventScroll: true }); }
+          catch (focusError) { canvas.focus(); }
         }
         var unityContext = window.bombermanUnityAudioContext || null;
         var context = getBombermanEffectContext(!!event);
@@ -197,6 +231,7 @@ public static class ResponsiveWebGLPostprocessor
         loadBombermanWebEffects(context);
 
         var confirmReady = function() {
+          if (context !== getBombermanEffectContext(false)) return;
           window.bombermanAudioContextState = context.state;
           if (context.state === 'running') {
             notifyBombermanAudio('ConfirmBrowserAudioRunning');
@@ -228,12 +263,22 @@ public static class ResponsiveWebGLPostprocessor
         }
       }
 
-      window.addEventListener('pointerdown', resumeBombermanWebAudio, true);
+      window.addEventListener('pointerdown', function(event) {
+        if (event.pointerType === 'mouse') resumeBombermanWebAudio(event);
+      }, true);
+      window.addEventListener('pointerup', function(event) {
+        if (event.pointerType !== 'mouse') resumeBombermanWebAudio(event);
+      }, true);
       window.addEventListener('keydown', resumeBombermanWebAudio, true);
-      window.addEventListener('touchstart', resumeBombermanWebAudio,
+      window.addEventListener('touchend', resumeBombermanWebAudio,
         { capture: true, passive: true });
+      window.addEventListener('click', resumeBombermanWebAudio, true);
+      window.addEventListener('pagehide', function() {
+        bombermanAudioNeedsRecovery = true;
+      });
       document.addEventListener('visibilitychange', function() {
-        if (!document.hidden) resumeBombermanWebAudio();
+        if (document.hidden) bombermanAudioNeedsRecovery = true;
+        else resumeBombermanWebAudio();
       });
 
       function isMobileDevice() {
@@ -340,6 +385,8 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #231F20; }
   width: 100% !important;
   height: 100% !important;
   touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 #release-info {
   position: absolute;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -16,6 +17,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 	private Vector3 moveVector;
     private Vector3 uiPointerMoveVector;
     private bool uiPointerActive;
+    private int uiPointerId;
+    private bool uiPointerInputEnabled = true;
     private bool gestureControlEnabled;
     private RectTransform gestureHandle;
     private Vector2 gestureHandleHome;
@@ -124,14 +127,28 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 
     public void OnDrag(PointerEventData eventData)
     {
-        UpdateFromUiPointer(eventData);
+        if (uiPointerActive && eventData?.pointerId == uiPointerId)
+            UpdateFromUiPointer(eventData);
     }
 
     public void OnPointerUp(PointerEventData eventData)
     {
-        if (!gestureControlEnabled) return;
+        if (!gestureControlEnabled || !uiPointerActive || eventData?.pointerId != uiPointerId)
+            return;
         ReleaseUiPointer();
         UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
+    }
+
+    public void DisableUiPointerInput()
+    {
+        uiPointerInputEnabled = false;
+        ReleaseUiPointer();
+    }
+
+    public void ReconcileUiPointer(ICollection<int> activePointers)
+    {
+        if (uiPointerActive && !activePointers.Contains(uiPointerId))
+            ReleaseUiPointer();
     }
 
     public void ResetPointerState()
@@ -159,7 +176,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 
     private void UpdateFromUiPointer(PointerEventData eventData)
     {
-        if (!gestureControlEnabled || eventData == null) return;
+        if (!gestureControlEnabled || !uiPointerInputEnabled || eventData == null) return;
         RectTransform area = transform as RectTransform;
         if (area == null) return;
 
@@ -174,6 +191,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         // browser can report both streams for one finger, and the raw stream may
         // briefly publish zero; the active joystick must win until pointer-up.
         uiPointerActive = true;
+        uiPointerId = eventData.pointerId;
         Vector2 response = ShapeMovement(direction);
         uiPointerMoveVector = new Vector3(response.x, 0f, response.y);
         sharedUiPointerController = this;

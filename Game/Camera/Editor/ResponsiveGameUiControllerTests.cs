@@ -119,16 +119,24 @@ public class ResponsiveGameUiControllerTests
                 joystick.TransformPoint(joystick.rect.center + Vector2.right * 60f));
             pointerJoystick.OnPointerDown(new UnityEngine.EventSystems.PointerEventData(null)
             {
-                position = rightEdge
+                position = rightEdge,
+                pointerId = 12
             });
             pointerJoystick.SetGestureMoveVector(Vector2.zero);
             Assert.That(pointerJoystick.GetMoveVector().x, Is.GreaterThan(0.2f),
                 screenType.Name + " UI hold wins over a duplicate zero raw pointer");
             Assert.That(JoystickController.SharedMoveVector.x, Is.GreaterThan(0.2f),
                 screenType.Name + " active Canvas publishes input to every player");
-            pointerJoystick.OnPointerUp(null);
+            pointerJoystick.OnPointerUp(new UnityEngine.EventSystems.PointerEventData(null)
+            {
+                pointerId = 13
+            });
+            Assert.That(pointerJoystick.HasActiveUiPointer, Is.True,
+                screenType.Name + " a second finger does not release the joystick");
+            pointerJoystick.ReconcileUiPointer(new[] { 13 });
+            Assert.That(pointerJoystick.HasActiveUiPointer, Is.False);
             Assert.That(pointerJoystick.GetMoveVector(), Is.EqualTo(Vector3.zero),
-                screenType.Name + " pointer-up stops movement");
+                screenType.Name + " a missed pointer-up cannot keep the joystick captured");
             Vector2 center = RectTransformUtility.WorldToScreenPoint(null,
                 joystick.TransformPoint(joystick.rect.center));
             pointerJoystick.OnPointerDown(new UnityEngine.EventSystems.PointerEventData(null)
@@ -400,6 +408,11 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("Audio/explosion_soft.wav"));
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));
+        Assert.That(result, Does.Contain("pointerup"));
+        Assert.That(result, Does.Contain("touchend"));
+        Assert.That(result, Does.Contain("bombermanSetWebSoundEnabled"));
+        Assert.That(result, Does.Contain("navigator.audioSession.type"));
+        Assert.That(result, Does.Contain("bombermanAudioNeedsRecovery"));
         Assert.That(result, Does.Not.Contain("audio-unlock-button"));
         Assert.That(result, Does.Contain("公開日: " + ResponsiveWebGLPostprocessor.PublicReleaseDate));
         Assert.That(result, Does.Contain("v" + ResponsiveWebGLPostprocessor.PublicVersion));

@@ -1,4 +1,9 @@
 mergeInto(LibraryManager.library, {
+  BombermanSetWebSoundEnabled: function (enabled) {
+    if (typeof window.bombermanSetWebSoundEnabled === 'function')
+      window.bombermanSetWebSoundEnabled(enabled !== 0);
+  },
+
   BombermanExposeWebAudio: function () {
     if (typeof WEBAudio === 'undefined' || !WEBAudio.audioContext) {
       window.bombermanAudioContextState = 'missing';

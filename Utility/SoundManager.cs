@@ -45,6 +45,9 @@ public class SoundManager : MonoBehaviour
 
     [DllImport("__Internal")]
     private static extern int BombermanPlayWebEffect(int effectId, float volumeScale);
+
+    [DllImport("__Internal")]
+    private static extern void BombermanSetWebSoundEnabled(int enabled);
 #endif
 
     public static SoundManager Instance => instance;
@@ -426,6 +429,9 @@ public class SoundManager : MonoBehaviour
     private void ApplySoundEnabled(bool enabled)
     {
         IsSoundEnabled = enabled;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        BombermanSetWebSoundEnabled(enabled ? 1 : 0);
+#endif
         if (enabled)
         {
             AudioListener.pause = false;
