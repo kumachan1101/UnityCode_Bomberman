@@ -1,20 +1,22 @@
 using UnityEngine;
 using Photon.Pun;
-using Photon.Pun.Demo.Cockpit;
 public class TowerSpawnManager : MonoBehaviourPunCallbacks
 {
     //private int playercnt = 4;
     // GameManager.xmax と GameManager.zmax を使用して初期化
     protected Vector3[] v3TowerPos;
     public GameObject towerPrefab; // タワーのPrefab（Inspectorで設定）
+    private bool initialized;
     //protected MaterialManager materialManager;
 
-    void Start()
+    protected virtual void Start()
     {
         init(4);
     }
 
     public void init(int playercnt){
+        if (initialized) return;
+        initialized = true;
         SetPositions();
         for (int i = 0; i < playercnt; i++)
         {
@@ -97,23 +99,38 @@ public class TowerSpawnManager : MonoBehaviourPunCallbacks
 
     public virtual bool CanSpendRevivalPower(int playerNo, int powerCost)
     {
-        GameObject tower = GameObject.Find("Tower" + playerNo);
-        PowerGageIF power = tower != null ? tower.GetComponent<PowerGageIF>() : null;
+        PowerGageIF power = FindTowerPower(playerNo);
         return power != null && power.CanSpendPower(powerCost);
     }
 
     public virtual float GetCurrentRevivalPower(int playerNo)
     {
-        GameObject tower = GameObject.Find("Tower" + playerNo);
-        PowerGageIF power = tower != null ? tower.GetComponent<PowerGageIF>() : null;
+        PowerGageIF power = FindTowerPower(playerNo);
         return power != null && power.IsPowerGageReady() ? power.GetCurrentPower() : -1f;
     }
 
     public virtual bool TrySpendRevivalPower(int playerNo, int powerCost)
     {
-        GameObject tower = GameObject.Find("Tower" + playerNo);
-        PowerGageIF power = tower != null ? tower.GetComponent<PowerGageIF>() : null;
+        PowerGageIF power = FindTowerPower(playerNo);
         return power != null && power.TrySpendPower(powerCost);
+    }
+
+    public bool TryRestorePower(int playerNo, int amount)
+    {
+        PowerGageIF power = FindTowerPower(playerNo);
+        if (amount <= 0 || power == null || !power.TryGetPower(out float current, out float maximum) ||
+            current <= 0f || current >= maximum)
+            return false;
+
+        power.HeartUp(amount);
+        return true;
+    }
+
+    private static PowerGageIF FindTowerPower(int playerNo)
+    {
+        if (playerNo <= 0) return null;
+        GameObject tower = GameObject.Find("Tower" + playerNo);
+        return tower != null ? tower.GetComponent<PowerGageIF>() : null;
     }
 
 

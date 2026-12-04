@@ -74,7 +74,7 @@ public class RoomListUI : MonoBehaviourPunCallbacks
         foreach (Transform child in transform)
         {
             if (!child.TryGetComponent(out RoomButton roomButton)) continue;
-            roomButton.Init(roomButtons.Count + 1, GetRoomName());
+            roomButton.Init(roomButtons.Count + 1, GetRoomName(), RoomVersion);
             roomButton.SetPlayerCount(0);
             roomButton.JoinStarted += OnJoinStarted;
             roomButtons.Add(roomButton);
@@ -100,6 +100,7 @@ public class RoomListUI : MonoBehaviourPunCallbacks
     }
 
     protected virtual string GetRoomName() => "Normal";
+    protected virtual int RoomVersion => 2;
 
     private void OnRectTransformDimensionsChange()
     {

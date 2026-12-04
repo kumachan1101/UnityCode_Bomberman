@@ -2,15 +2,19 @@ using UnityEngine;
 
 public class DropBomBtn : LongPressButton {
 
-    private PlayerAction cPlayerAction;
+    private Player_Base localPlayer;
     public override void PushButton()
     {
-        if(null == cPlayerAction){
-            PlayerNameManager cField = GameObject.Find("Field").GetComponent<PlayerNameManager>();
-            cPlayerAction = Library_Base.GetcPlayerActionFromObject(cField.GetPlayerName());
+        if (localPlayer == null || !localPlayer.IsLocallyControlled)
+        {
+            localPlayer = null;
+            foreach (Player_Base player in FindObjectsOfType<Player_Base>())
+            {
+                if (!player.IsLocallyControlled) continue;
+                localPlayer = player;
+                break;
+            }
         }
-        if(null != cPlayerAction){
-            cPlayerAction.DropBom();
-        }
+        if (localPlayer != null) localPlayer.GetComponent<PlayerAction>()?.DropBom();
     }
 }

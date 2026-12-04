@@ -27,6 +27,8 @@ public class MatchmakingView_Tower : MatchmakingView
 
 public class RoomListUI_Tower : RoomListUI
 {
+    protected override int RoomVersion => 3;
+
     protected override string GetRoomName(){
         return "Tower";
     }

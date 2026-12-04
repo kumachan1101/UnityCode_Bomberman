@@ -1,4 +1,3 @@
-using Photon.Pun;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -111,11 +110,7 @@ public class MainCameraController : MonoBehaviour
 
     private static bool IsLocalPlayer(Player_Base player)
     {
-        if (player == null || !player.isActiveAndEnabled) return false;
-        if (player is Player) return true;
-        if (!(player is Player_Online) || player is Player_Online_Dummy) return false;
-        PhotonView view = player.GetComponent<PhotonView>();
-        return view != null && view.IsMine;
+        return player != null && player.IsLocallyControlled;
     }
 
     private void FindLocalPlayer()

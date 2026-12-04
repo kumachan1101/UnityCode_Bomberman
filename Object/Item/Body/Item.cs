@@ -1,6 +1,9 @@
 using UnityEngine;
 public abstract class Item : MonoBehaviour {
     private SoundManager soundManager;
+    private ItemControl_Online_TowerMode towerPickups;
+    private int pickupId;
+    private bool collected;
 
     void Awake(){
         soundManager = SoundManager.Instance;
@@ -16,12 +19,28 @@ public abstract class Item : MonoBehaviour {
 
     public abstract void Reflection(GameObject gObj);
 
-    private void OnTriggerEnter(Collider col){
-        if(col.transform.name.StartsWith("Player")){
-            Reflection(col.gameObject);
-            Destroy(this.gameObject);
-            if (soundManager != null) soundManager.PlaySoundEffect("GETITEM");
-        }
+    internal void RegisterTowerPickup(ItemControl_Online_TowerMode controller, int id)
+    {
+        towerPickups = controller;
+        pickupId = id;
+    }
+
+    private void OnTriggerEnter(Collider other)
+    {
+        if (collected || !other.transform.name.StartsWith("Player")) return;
+        if (towerPickups != null)
+            towerPickups.RequestPickup(pickupId, other.gameObject);
+        else
+            Collect(other.gameObject);
+    }
+
+    internal void Collect(GameObject player)
+    {
+        if (collected) return;
+        collected = true;
+        Reflection(player);
+        Destroy(gameObject);
+        if (soundManager != null) soundManager.PlaySoundEffect("GETITEM");
     }
 
 

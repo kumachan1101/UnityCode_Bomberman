@@ -26,7 +26,8 @@ public class PlayerMovement : MonoBehaviour
         playerAnimation = gameObject.AddComponent<PlayerAnimation>();
         playerRigidbody = GetComponent<Rigidbody>();
         photonView = GetComponent<PhotonView>();
-        requiresLocalOwnership = GetComponent<PlayerAction_Online>() != null;
+        requiresLocalOwnership = GetComponent<PlayerAction_Online>() != null ||
+                                 GetComponent<Player_Online>() != null;
         wasLocallyControlled = CanControlMovement();
 
         // リモート側では PhotonTransformView が座標を受信する。動的 Rigidbody の

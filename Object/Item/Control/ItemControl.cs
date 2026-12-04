@@ -103,7 +103,10 @@ abstract public class ItemControl: MonoBehaviourPunCallbacks
             // ItemMagnet replaces its appearance with a clear U-shaped magnet.
             itemInstance.AddComponent<ItemMagnet>();
         }
+        ConfigureItem(itemInstance);
     }
+
+    protected virtual void ConfigureItem(GameObject itemInstance) { }
 
     abstract protected bool IsCreateItem();
 

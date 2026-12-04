@@ -7,6 +7,21 @@ public class Player_Base : MonoBehaviourPunCallbacks
     public static UnityEvent<Player_Base> onPlayerAdded = new UnityEvent<Player_Base>();
     public static UnityEvent<Player_Base> onPlayerRemoved = new UnityEvent<Player_Base>();
 
+    public bool IsLocallyControlled
+    {
+        get
+        {
+            if (!isActiveAndEnabled) return false;
+            if (this is Player) return true;
+            if (this is Player_Online &&
+                (!TryGetComponent(out PhotonView view) || !view.IsMine))
+                return false;
+            if (TryGetComponent(out PlayerAction_CpuMode cpu))
+                return cpu.IsManuallyControlled;
+            return this is Player_Online && !(this is Player_Online_Dummy);
+        }
+    }
+
     void Awake(){
         if (GetComponent<PlayerInvincibility>() == null)
             gameObject.AddComponent<PlayerInvincibility>();

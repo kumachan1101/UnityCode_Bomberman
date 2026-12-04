@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using Photon.Pun;
@@ -34,6 +35,83 @@ public sealed class TowerRevivalTests
     public IEnumerator TearDown()
     {
         yield return new ExitPlayMode();
+    }
+
+    [UnityTest]
+    public IEnumerator HeartHealsOnlyTheCollectorsTowerAndCapsAtFullPower()
+    {
+        var field = new GameObject("Field");
+        var towerManager = field.AddComponent<TowerSpawnManager>();
+        towerManager.enabled = false;
+        PowerGageIF_Tower ownTower = CreateTowerWithPower(1);
+        PowerGageIF_Tower otherTower = CreateTowerWithPower(2);
+        var player = new GameObject("Player1");
+        var heart = new GameObject("Heart pickup").AddComponent<ItemHeartUp>();
+        yield return null;
+
+        Assert.That(towerManager.TrySpendRevivalPower(1, 2), Is.True);
+        Assert.That(towerManager.TrySpendRevivalPower(2, 2), Is.True);
+        heart.Reflection(player);
+        Assert.That(ownTower.GetCurrentPower(), Is.EqualTo(2f));
+        Assert.That(otherTower.GetCurrentPower(), Is.EqualTo(1f));
+        heart.Reflection(player);
+        heart.Reflection(player);
+        Assert.That(ownTower.GetCurrentPower(), Is.EqualTo(3f));
+
+        ownTower.gameObject.SetActive(false);
+        Assert.That(towerManager.TryRestorePower(1, 1), Is.False);
+    }
+
+    [UnityTest]
+    public IEnumerator LastAlliedDummyBecomesControllableWithoutRespawningOrSpendingPower()
+    {
+        new GameObject("EventDispatcher").AddComponent<EventDispatcher>();
+        GameManager manager = new GameObject("GameManager").AddComponent<GameManager>();
+        new GameObject("SoundManager").AddComponent<SoundManager>();
+        new GameObject("BomControl").AddComponent<BomControl_CpuMode>();
+        new GameObject("ItemControl").AddComponent<ItemControl_TowerMode>();
+        GameObject field = new GameObject("Field");
+        var spawnManager = field.AddComponent<TowerRevivalSpawnManagerProbe>();
+        var towerManager = field.AddComponent<TowerSpawnManager>();
+        towerManager.enabled = false;
+        PowerGageIF_Tower tower = CreateTowerWithPower(1);
+        Assert.That(Resources.Load<GameObject>("CanvasButtonTower"), Is.Not.Null);
+        var revival = Object.Instantiate(Resources.Load<GameObject>("CanvasButtonTower"))
+            .GetComponentInChildren<TowerAddedRemoved_PlayerControl>();
+
+        var main = new GameObject("Player1").AddComponent<Player>();
+        spawnManager.SpawnDummyPlayer(1, new Vector3(5, 0.5f, 5));
+        spawnManager.SpawnDummyPlayer(1, new Vector3(7, 0.5f, 7));
+        spawnManager.SpawnDummyPlayer(2, new Vector3(9, 0.5f, 9));
+        yield return null;
+        yield return null;
+        var allied = Object.FindObjectsOfType<Player_CpuMode>()
+            .Where(player => player.name == "Player1").ToArray();
+        var opponent = Object.FindObjectsOfType<Player_CpuMode>()
+            .Single(player => player.name == "Player2");
+        Player_CpuMode survivor = allied[0];
+        PlayerBom inventory = survivor.GetComponent<PlayerBom>();
+        int bombsBefore = inventory.Get<int>(GetKind.BomNum);
+        inventory.Request(ReqType.BomUp);
+        Vector3 position = survivor.transform.position;
+
+        SetPrivateField(manager, "bSetUp", true);
+        revival.RefreshAvailability();
+        Assert.That(survivor.IsLocallyControlled, Is.False);
+        Object.DestroyImmediate(main.gameObject);
+        revival.RefreshAvailability();
+        Assert.That(survivor.IsLocallyControlled, Is.False, "Two allied dummies are still alive.");
+
+        Object.DestroyImmediate(allied[1].gameObject);
+        revival.RefreshAvailability();
+        Assert.That(survivor.IsLocallyControlled, Is.True);
+        Assert.That(opponent.IsLocallyControlled, Is.False);
+        Assert.That(survivor.transform.position, Is.EqualTo(position));
+        Assert.That(survivor.GetComponent<PlayerBom>(), Is.SameAs(inventory));
+        Assert.That(inventory.Get<int>(GetKind.BomNum), Is.EqualTo(bombsBefore + 1));
+        Assert.That(tower.GetCurrentPower(), Is.EqualTo(3f));
+        Assert.That(spawnManager.SpawnCount, Is.Zero);
+        Assert.That(revival.CurrentStatusText, Is.EqualTo("DUMMY TAKEOVER\nYOU ARE IN CONTROL"));
     }
 
     [UnityTest]
@@ -124,6 +202,16 @@ public sealed class TowerRevivalTests
         Object.Destroy(managerObject);
         Object.Destroy(dispatcherObject);
         yield return null;
+    }
+
+    private static PowerGageIF_Tower CreateTowerWithPower(int playerNo)
+    {
+        var canvas = Object.Instantiate(Resources.Load<GameObject>("CanvasPowerGageTower"));
+        canvas.GetComponent<PowerGage_Slider>().SetPlayerNo(playerNo);
+        var tower = new GameObject("Tower" + playerNo);
+        var power = tower.AddComponent<PowerGageIF_Tower>();
+        power.SetCanvasInsID(canvas.GetInstanceID());
+        return power;
     }
 
     [Test]

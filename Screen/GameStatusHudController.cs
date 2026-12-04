@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Globalization;
-using Photon.Pun;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -558,11 +557,7 @@ public sealed class GameStatusHudController : MonoBehaviour
 
     internal static bool IsLocalPlayer(Player_Base player)
     {
-        if (player == null || !player.isActiveAndEnabled) return false;
-        if (player is Player) return true;
-        if (!(player is Player_Online) || player is Player_Online_Dummy) return false;
-        PhotonView view = player.GetComponent<PhotonView>();
-        return view != null && view.IsMine;
+        return player != null && player.IsLocallyControlled;
     }
 
     private static RectTransform CreatePanel(string name, Transform parent, Color color)

@@ -15,11 +15,10 @@ public class RoomButton : MonoBehaviour
     public string RoomName { get; private set; }
     public event Action JoinStarted;
 
-    public void Init(int roomId, string lobbyName)
+    public void Init(int roomId, string lobbyName, int roomVersion)
     {
         MaxPlayers = roomId + 1;
-        // Previous clients replace the return canvas and spawn players before the room fills.
-        RoomName = $"{lobbyName}_v2_Room{MaxPlayers}P";
+        RoomName = $"{lobbyName}_v{roomVersion}_Room{MaxPlayers}P";
         button = GetComponent<Button>();
         button.interactable = false;
         button.onClick.AddListener(OnButtonClick);

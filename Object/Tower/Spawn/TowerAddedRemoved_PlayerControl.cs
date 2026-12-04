@@ -23,6 +23,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
     private bool revivalInProgress;
     private int playerNo;
     private float nextRefreshTime;
+    private float takeoverNoticeUntil;
     private readonly Color enabledColor = new Color(1f, 0.84f, 0f);
     private readonly Color pulseColor = new Color(1f, 0.46f, 0.05f);
     private readonly Color disabledColor = new Color(0.6627f, 0.6627f, 0.6627f);
@@ -90,6 +91,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
 
     public void RefreshAvailability()
     {
+        TryPromoteLastDummy();
         bool available = CanRevivePlayer();
         if (available) SetToneUp();
         else SetToneDown();
@@ -130,7 +132,9 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
         }
         else if (IsControlledPlayerAlive())
         {
-            status = "PLAYER ACTIVE\nREVIVE NOT NEEDED";
+            status = Time.unscaledTime < takeoverNoticeUntil
+                ? "DUMMY TAKEOVER\nYOU ARE IN CONTROL"
+                : "PLAYER ACTIVE\nREVIVE NOT NEEDED";
         }
         else
         {
@@ -183,7 +187,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
             return true;
         }
 
-        if (IsLocallyControlledPlayer(playerHint) &&
+        if (playerHint != null && playerHint.IsLocallyControlled &&
             TryGetPlayerNumber(playerHint.gameObject.name, out playerNo))
         {
             return true;
@@ -191,7 +195,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
 
         foreach (Player_Base player in FindObjectsOfType<Player_Base>())
         {
-            if (IsLocallyControlledPlayer(player) &&
+            if (player.IsLocallyControlled &&
                 TryGetPlayerNumber(player.gameObject.name, out playerNo))
             {
                 return true;
@@ -212,6 +216,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
     {
         if (revivalInProgress || button == null || playerSpawnManager == null ||
             towerSpawnManager == null || gameManager == null || !gameManager.GetSetUp() ||
+            gameManager.IsStageTransitionPending() ||
             !TryResolvePlayerNumber(null) || IsControlledPlayerAlive())
         {
             return false;
@@ -225,7 +230,8 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
         foreach (Player_Base player in FindObjectsOfType<Player_Base>())
         {
             int existingPlayerNo;
-            if (TryGetPlayerNumber(player.gameObject.name, out existingPlayerNo) &&
+            if (player.IsLocallyControlled &&
+                TryGetPlayerNumber(player.gameObject.name, out existingPlayerNo) &&
                 existingPlayerNo == playerNo)
             {
                 return true;
@@ -233,6 +239,34 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
         }
 
         return false;
+    }
+
+    private void TryPromoteLastDummy()
+    {
+        if (revivalInProgress || gameManager == null || !gameManager.GetSetUp() ||
+            gameManager.IsStageTransitionPending() || !TryResolvePlayerNumber(null) ||
+            IsControlledPlayerAlive())
+            return;
+
+        PlayerAction_CpuMode lastDummy = null;
+        foreach (Player_Base player in FindObjectsOfType<Player_Base>())
+        {
+            if (!player.isActiveAndEnabled || !JudgeMyPlayer(player) ||
+                !player.TryGetComponent(out PlayerAction_CpuMode dummy) ||
+                !player.TryGetComponent(out PowerGageIF power) ||
+                !power.IsPowerGageReady() || power.GetCurrentPower() <= 0f)
+                continue;
+
+            if (player is Player_Online &&
+                (!player.TryGetComponent(out PhotonView view) || !view.IsMine))
+                continue;
+
+            if (lastDummy != null) return;
+            lastDummy = dummy;
+        }
+
+        if (lastDummy != null && lastDummy.TryTakeControl())
+            takeoverNoticeUntil = Time.unscaledTime + 2.5f;
     }
 
     private bool JudgeMyPlayer(Player_Base player)
@@ -261,6 +295,7 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
 
     public void PushButton()
     {
+        TryPromoteLastDummy();
         if (!CanRevivePlayer())
         {
             RefreshAvailability();
@@ -297,13 +332,4 @@ public class TowerAddedRemoved_PlayerControl : Field_Event
         return match.Success && int.TryParse(match.Groups[1].Value, out number) && number > 0;
     }
 
-    private static bool IsLocallyControlledPlayer(Player_Base player)
-    {
-        if (player == null || player is Player_Online_Dummy || player is Player_CpuMode)
-            return false;
-        if (player is Player) return true;
-        if (!(player is Player_Online)) return false;
-        PhotonView view = player.GetComponent<PhotonView>();
-        return view != null && view.IsMine;
-    }
 }

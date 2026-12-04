@@ -126,6 +126,6 @@ public class PlayerAction : MonoBehaviour
 
     public void DropBom()
     {
-        playerStrategy.DropBom();
+        if (IsAvailable()) playerStrategy?.DropBom();
     }
 }

@@ -2,6 +2,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 using System;
+using Photon.Pun;
 public class CpuPlayerActionStrategy : BasePlayerActionStrategy
 {
     private float timer;
@@ -91,8 +92,27 @@ public class CpuPlayerActionStrategy : BasePlayerActionStrategy
 
 public class PlayerAction_CpuMode : PlayerAction
 {
+    public bool IsManuallyControlled { get; private set; }
+
     protected override void CreatePlayerStrategy()
     {
-        playerStrategy = new CpuPlayerActionStrategy(cPlayerBomToBomControl.RequestDropBom);
+        if (IsManuallyControlled) base.CreatePlayerStrategy();
+        else playerStrategy = new CpuPlayerActionStrategy(cPlayerBomToBomControl.RequestDropBom);
+    }
+
+    public bool TryTakeControl()
+    {
+        if (IsManuallyControlled || cPlayerBomToBomControl == null || !IsAvailable())
+            return false;
+
+        IsManuallyControlled = true;
+        CreatePlayerStrategy();
+        GetComponent<PlayerMovement>().MoveClear();
+        return true;
+    }
+
+    protected override bool IsAvailable()
+    {
+        return !TryGetComponent(out PhotonView view) || view.ViewID == 0 || view.IsMine;
     }
 }
