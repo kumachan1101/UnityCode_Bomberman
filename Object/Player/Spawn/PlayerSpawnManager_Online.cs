@@ -13,17 +13,17 @@ public class PlayerPositionManager_Online: PlayerPositionManager
 {
     public override void SetPlayerPositions()
     {
-        // GameManager.xmax と GameManager.zmax の値がここで取得可能であると仮定
-        int xmax = GameManager.xmax;
-        int zmax = GameManager.zmax;
+        playerPositions = CalculateStartPositions(GameManager.xmax, GameManager.zmax);
+    }
 
-
-        playerPositions = new Vector3[]
+    public static Vector3[] CalculateStartPositions(int xMax, int zMax)
+    {
+        return new[]
         {
             new Vector3(2, 0.5f, 2),
-            new Vector3(xmax - 3, 0.5f, zmax - 3),
-            new Vector3(2, 0.5f, zmax - 3),
-            new Vector3(xmax - 3, 0.5f, 2)
+            new Vector3(xMax - 3, 0.5f, zMax - 3),
+            new Vector3(2, 0.5f, zMax - 3),
+            new Vector3(xMax - 3, 0.5f, 2)
         };
     }
 }

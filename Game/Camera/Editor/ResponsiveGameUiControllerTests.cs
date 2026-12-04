@@ -322,6 +322,12 @@ public class ResponsiveGameUiControllerTests
                 Is.EqualTo(1), "Only one return handler may respond to a tap.");
             Assert.That(onlineButton, Is.InstanceOf<Photon.Realtime.IOnEventCallback>(),
                 screen.GetType().Name);
+            RectTransform returnControl =
+                (RectTransform)onlineButton.transform.Find("ReturnTitle");
+            Assert.That(returnControl.GetComponentInChildren<Text>().text,
+                Is.EqualTo("BACK TO MENU"));
+            Assert.That(returnControl.rect.height,
+                Is.EqualTo(ResponsiveGameUiController.OnlineReturnButtonSize.y));
             Assert.That(Object.FindObjectOfType<ButtonClickScript_CpuMode>(), Is.Null,
                 screen.GetType().Name);
 
@@ -332,10 +338,41 @@ public class ResponsiveGameUiControllerTests
 
         Assert.That(ButtonClickScript_Online.ReturnTitleEventCode,
             Is.Not.EqualTo(MasterClientNotificationManager.NotificationEventCode));
-        Assert.That(ButtonClickScript_Online.ReturnTitleCommitEventCode,
-            Is.Not.EqualTo(ButtonClickScript_Online.ReturnTitleEventCode));
-        Assert.That(ButtonClickScript_Online.ReturnTitleCommitEventCode,
-            Is.Not.EqualTo(MasterClientNotificationManager.NotificationEventCode));
+    }
+
+    [TestCase(320, 480, 0, 0)]
+    [TestCase(390, 844, 0, 34)]
+    [TestCase(844, 390, 44, 22)]
+    [TestCase(480, 320, 25, 0)]
+    [TestCase(1440, 900, 0, 0)]
+    public void OnlineRoomsStayBelowTheHeaderAndInsideTheSafeArea(
+        int width, int height, int leftInset, int bottomInset)
+    {
+        float scale = Mathf.Sqrt(width * height / (1280f * 720f));
+        Rect safeArea = new Rect(leftInset / scale, bottomInset / scale,
+            (width - leftInset) / scale, (height - bottomInset) / scale);
+        float headerBottom = safeArea.yMax - GameStatusHudController.StagePanelTopMargin -
+            ResponsiveGameUiController.OnlineReturnButtonSize.y -
+            GameStatusHudController.PanelGap - GameStatusHudController.StagePanelHeight;
+
+        Rect status = RoomListUI.CalculateControlRect(safeArea, -1, 3);
+        Assert.That(status.yMax, Is.LessThan(headerBottom));
+        for (int slot = 0; slot < 3; slot++)
+        {
+            Rect room = RoomListUI.CalculateControlRect(safeArea, slot, 3);
+            Assert.That(room.width * scale, Is.GreaterThanOrEqualTo(44f));
+            Assert.That(room.height * scale, Is.GreaterThanOrEqualTo(40f));
+            Assert.That(room.xMin, Is.GreaterThan(safeArea.xMin));
+            Assert.That(room.xMax, Is.LessThan(safeArea.xMax));
+            Assert.That(room.yMin, Is.GreaterThan(safeArea.yMin));
+            Assert.That(room.yMax, Is.LessThan(status.yMin));
+            for (int other = 0; other < slot; other++)
+                Assert.That(room.Overlaps(RoomListUI.CalculateControlRect(safeArea, other, 3)),
+                    Is.False);
+        }
+
+        Rect waitingRoom = RoomListUI.CalculateControlRect(safeArea, 0, 1);
+        Assert.That(waitingRoom.center.x, Is.EqualTo(safeArea.center.x).Within(0.01f));
     }
 
     [Test]

@@ -7,6 +7,34 @@ using UnityEngine;
 public class OnlineSynchronizationTests
 {
     [Test]
+    public void OnlineCratesLeaveEachCornerSpawnAndBothExitsClear()
+    {
+        const int width = 24;
+        const int depth = 24;
+        var root = new GameObject("Online spawn layout");
+        try
+        {
+            var director = root.AddComponent<StageVariationDirector>();
+            foreach (Vector3 spawn in PlayerPositionManager_Online.CalculateStartPositions(width, depth))
+                director.ReserveSpawnExit(spawn, width, depth);
+
+            foreach (Vector2Int cell in new[]
+            {
+                new Vector2Int(2, 2), new Vector2Int(3, 2), new Vector2Int(2, 3),
+                new Vector2Int(21, 21), new Vector2Int(20, 21), new Vector2Int(21, 20),
+                new Vector2Int(2, 21), new Vector2Int(3, 21), new Vector2Int(2, 20),
+                new Vector2Int(21, 2), new Vector2Int(20, 2), new Vector2Int(21, 3)
+            })
+                Assert.That(director.ReservesCrateCell(cell.x, cell.y), Is.True, cell.ToString());
+            Assert.That(director.ReservesCrateCell(12, 12), Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
     public void PlayerPrefabSynchronizesPositionRotationAndAnimation()
     {
         GameObject playerPrefab = Resources.Load<GameObject>("Player");

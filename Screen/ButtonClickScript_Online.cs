@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public class ButtonClickScript_Online : ButtonClickScript, IOnEventCallback
 {
     public const byte ReturnTitleEventCode = 199;
-    public const byte ReturnTitleCommitEventCode = 198;
+    private const string ReturnTitleProperty = "returnToTitle";
     private bool loadRequested;
     private bool commitSent;
 
@@ -26,14 +26,22 @@ public class ButtonClickScript_Online : ButtonClickScript, IOnEventCallback
     {
         if (photonEvent.Code == ReturnTitleEventCode && PhotonNetwork.IsMasterClient)
             BroadcastReturnToTitle();
-        else if (photonEvent.Code == ReturnTitleCommitEventCode)
+    }
+
+    private void Update()
+    {
+        Room room = PhotonNetwork.CurrentRoom;
+        if (!loadRequested && PhotonNetwork.InRoom && room != null &&
+            room.CustomProperties.TryGetValue(ReturnTitleProperty, out object value) &&
+            value is bool returning && returning)
             BeginGracefulReturn();
     }
 
     override public void LoadGameScene()
     {
         PrepareGameManagerForTitle();
-        if (!PhotonNetwork.IsConnected || !PhotonNetwork.InRoom)
+        if (!PhotonNetwork.IsConnected || !PhotonNetwork.InRoom ||
+            FindObjectOfType<RoomListUI>() != null)
         {
             BeginGracefulReturn();
             return;
@@ -62,7 +70,8 @@ public class ButtonClickScript_Online : ButtonClickScript, IOnEventCallback
             return;
         }
 
-        StartCoroutine(ReturnToTitleIfMasterDoesNotRespond());
+        PhotonNetwork.SendAllOutgoingCommands();
+        StartCoroutine(ReturnToTitleIfRoomDoesNotRespond());
     }
 
     private void BroadcastReturnToTitle()
@@ -77,21 +86,25 @@ public class ButtonClickScript_Online : ButtonClickScript, IOnEventCallback
 
         commitSent = true;
         PrepareGameManagerForTitle();
-        RaiseEventOptions options = new RaiseEventOptions
+        var properties = new ExitGames.Client.Photon.Hashtable
         {
-            Receivers = ReceiverGroup.Others
+            [ReturnTitleProperty] = true
         };
-        if (!PhotonNetwork.RaiseEvent(ReturnTitleCommitEventCode, null,
-            options, SendOptions.SendReliable))
-            Debug.LogError("Return-to-title commit could not be sent to the room.");
-        BeginGracefulReturn();
+        if (!PhotonNetwork.CurrentRoom.SetCustomProperties(properties))
+        {
+            BeginGracefulReturn();
+            return;
+        }
+        // The property becomes visible to each client when the server confirms
+        // the update. Stay in the room until then so the master cannot leave first.
+        PhotonNetwork.SendAllOutgoingCommands();
+        StartCoroutine(ReturnToTitleIfRoomDoesNotRespond());
     }
 
-    private IEnumerator ReturnToTitleIfMasterDoesNotRespond()
+    private IEnumerator ReturnToTitleIfRoomDoesNotRespond()
     {
         yield return new WaitForSecondsRealtime(3f);
-        if (SceneManager.GetActiveScene().name != "GameTitle")
-            BeginGracefulReturn();
+        BeginGracefulReturn();
     }
 
     private void BeginGracefulReturn()
@@ -109,15 +122,17 @@ public class ButtonClickScript_Online : ButtonClickScript, IOnEventCallback
 
     private IEnumerator LeaveRoomThenLoadTitle()
     {
-        if (PhotonNetwork.InRoom)
+        if (PhotonNetwork.CurrentRoom != null)
         {
-            bool leaveStarted = PhotonNetwork.LeaveRoom(false);
+            bool leaveStarted = PhotonNetwork.InRoom && PhotonNetwork.LeaveRoom(false);
             float timeoutAt = Time.realtimeSinceStartup + 5f;
-            while (leaveStarted && PhotonNetwork.InRoom &&
+            // PUN switches from Joined to Leaving as soon as it queues the
+            // request, but still owns CurrentRoom until the server processes it.
+            while (leaveStarted && PhotonNetwork.CurrentRoom != null &&
                    Time.realtimeSinceStartup < timeoutAt)
                 yield return null;
 
-            if (PhotonNetwork.InRoom)
+            if (PhotonNetwork.CurrentRoom != null)
                 PhotonNetwork.Disconnect();
         }
 

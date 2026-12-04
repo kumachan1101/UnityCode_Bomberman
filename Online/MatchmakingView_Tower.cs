@@ -5,7 +5,7 @@ using UnityEngine;
 
 public class MatchmakingView_Tower : MatchmakingView
 {
-	void Awake() {
+	protected override void Awake() {
 		cRoomListUI = this.gameObject.AddComponent<RoomListUI_Tower>();
         gField = GameObject.Find("Field");
 	}

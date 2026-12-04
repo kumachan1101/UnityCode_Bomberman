@@ -35,7 +35,8 @@ public class LogToFile : MonoBehaviour
             Directory.CreateDirectory(folderPath); // フォルダが存在しなければ作成
         }
 
-        logFilePath = Path.Combine(folderPath, $"log_{System.DateTime.Now:yyyyMMdd_HHmmss}.txt");
+        logFilePath = Path.Combine(folderPath,
+            $"log_{System.DateTime.Now:yyyyMMdd_HHmmss}_{System.Guid.NewGuid():N}.txt");
 
         // 初期メッセージを記録
         AppendToLogFile("=== Log Start ===");

@@ -1,233 +1,222 @@
+using System;
 using System.Collections.Generic;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class MatchmakingView : MonoBehaviourPunCallbacks
 {
-    //private List<RoomButton> roomButtonList = new List<RoomButton>();
     protected RoomListUI cRoomListUI;
     protected GameObject gField;
 
-    private LobbyManager cLobbyManager;
-
-	void Awake() {
-		cRoomListUI = this.gameObject.AddComponent<RoomListUI>();
-        //cLobbyManager = this.gameObject.AddComponent<LobbyManager>();
+    protected virtual void Awake()
+    {
+        cRoomListUI = gameObject.AddComponent<RoomListUI>();
         gField = GameObject.Find("Field");
-	}
+    }
 
-	void Start() {
-		gField.GetComponent<PlayerPositionManager>().SetPlayerPositions();
-	}
+    public override void OnJoinedRoom() => UpdateRoom();
+    public override void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer) => UpdateRoom();
+    public override void OnPlayerLeftRoom(Photon.Realtime.Player otherPlayer) => UpdateRoom();
 
-	// 自分がルームに入室した
-	public override void OnJoinedRoom()
+    private void UpdateRoom()
     {
-        UpdateRoom();
-    }
+        Room room = PhotonNetwork.CurrentRoom;
+        if (room == null) return;
 
-    private void HandleRoomButtonUpdates(/*bool checkMaxPlayers*/)
-    {
-        int playerCount = PhotonNetwork.PlayerList.Length; // ルームにいる人数を確認
-        string roomName = PhotonNetwork.CurrentRoom.Name;
-        //GameObject gField = GameObject.Find("Field");
-        //List<RoomButton> roomButtonList = cRoomListUI.GetRoomButtonList();
-        RoomButton roomButton = cRoomListUI.GetMatchRoomButton(roomName);
-        if(null != roomButton){
-            UpdatePlayerCount(roomButton, playerCount);
-            CheckAndHandleMaxPlayers(roomButton, playerCount);
-        }
-        /*
-        foreach (var roomButton in roomButtonList)
-        {
-            if (roomButton.RoomName == roomName)
-            {
-                // プレイヤー数の更新
-                UpdatePlayerCount(roomButton, playerCount);
-                CheckAndHandleMaxPlayers(roomButton, playerCount);
-                // 最大プレイヤー数のチェック処理が必要な場合のみ呼び出し
-                if (checkMaxPlayers)
-                {
-                    CheckAndHandleMaxPlayers(roomButton, playerCount);
-                }
-            }
-        }
-        */
-    }
+        cRoomListUI.ShowWaitingRoom(room.Name, room.PlayerCount);
+        if (room.PlayerCount < room.MaxPlayers) return;
 
-    //自分が入室しているルームに、別のプレイヤーが入室した
-    public override void OnPlayerEnteredRoom(Photon.Realtime.Player newPlayer)
-    {
-        HandleRoomButtonUpdates(/*true*/);
-    }
+        // Choose player slots once the room is full. Actor numbers can have gaps
+        // when someone backs out while waiting.
+        Photon.Realtime.Player[] players = PhotonNetwork.PlayerList;
+        int localSlot = Array.IndexOf(players, PhotonNetwork.LocalPlayer) + 1;
+        if (PhotonNetwork.IsMasterClient) room.IsOpen = false;
+        gField.GetComponent<PlayerCountManager>().SetPlayerCount(players.Length);
+        gField.GetComponent<PlayerPositionManager>().SetPlayerPositions();
+        gField.GetComponent<PlayerSpawnManager>().SpawnPlayer(localSlot);
 
-    // 自分がルームから退出した
-    public override void OnLeftRoom()
-    {
-        HandleRoomButtonUpdates(/*false*/);
-    }
-
-    // 他のプレイヤーがルームから退出した
-    public override void OnPlayerLeftRoom(Photon.Realtime.Player otherPlayer)
-    {
-        HandleRoomButtonUpdates(/*false*/);
-    }
-
-    private void UpdateRoom() {
-        int playerCount = PhotonNetwork.PlayerList.Length; // ルームにいる人数を確認
-        string roomName = PhotonNetwork.CurrentRoom.Name;
-        //gField.GetComponent<PlayerPositionManager>().SetPlayerPositions();
-        //List<RoomButton> roomButtonList = cRoomListUI.GetRoomButtonList();
-        RoomButton roomButton = cRoomListUI.GetMatchRoomButton(roomName);
-        if(null != roomButton){
-            HandleRoomButtonUpdate(roomButton, playerCount);
-        }
-        cRoomListUI.HideOtherRoomButtons(roomName);
-        /*
-        foreach (var roomButton in roomButtonList) {
-            if (roomButton.RoomName == roomName) {
-                HandleRoomButtonUpdate(roomButton, playerCount);
-            }
-            else {
-                roomButton.gameObject.SetActive(false);
-            }
-        }
-        */
-    }
-
-    // ルームボタンの更新処理を行う
-    private void HandleRoomButtonUpdate(RoomButton roomButton, int playerCount) {
-        UpdatePlayerCount(roomButton, playerCount);
-        HandlePlayerObjects(playerCount);
-        CheckAndHandleMaxPlayers(roomButton, playerCount);
-    }
-    protected virtual void HandleTowerObjects(int playerCount) {
-    }
-
-    // プレイヤー数を更新
-    private void UpdatePlayerCount(RoomButton roomButton, int playerCount) {
-        roomButton.SetPlayerCount(playerCount);
-        PlayerCountManager cFieldPlayer = gField.GetComponent<PlayerCountManager>();
-        cFieldPlayer.SetPlayerCount(playerCount);
-    }
-
-    // プレイヤーオブジェクトの処理
-    private void HandlePlayerObjects(int playerCount) {
-        PlayerSpawnManager cFieldPlayer = gField.GetComponent<PlayerSpawnManager>();
-        cFieldPlayer.SpawnPlayer(playerCount);
-    }
-
-    // 最大プレイヤー数に達したかどうかを確認して、処理を行う
-    protected void CheckAndHandleMaxPlayers(RoomButton roomButton, int playerCount) {
-        if (roomButton.GetIsMax(playerCount)) {
-            HandleMaxPlayers();
-            HandleTowerObjects(playerCount);
-        }
-    }
-
-    // 最大プレイヤー数に達した際の処理
-    private void HandleMaxPlayers() {
-        BlockCreateManager cField = gField.GetComponent<BlockCreateManager>();
-        GameObject gGameEndCanvasLocal = GameObject.Find("GameEndCanvas_Online_Local");
-        Destroy(gGameEndCanvasLocal);
-
-        if (PhotonNetwork.IsMasterClient) {
-            GameObject gGameEndCanvas = PhotonNetwork.Instantiate("GameEndCanvas_Online", Vector3.zero, Quaternion.identity);
-        }
-
-        // マスターが全ブロックを送信し終えた後、全クライアントへ開始を通知する。
-        cField.StartBlockCreation();
         gameObject.SetActive(false);
+        gField.GetComponent<BlockCreateManager>().StartBlockCreation();
+        HandleTowerObjects(players.Length);
     }
 
-
+    protected virtual void HandleTowerObjects(int playerCount) { }
 }
-
 
 public class RoomListUI : MonoBehaviourPunCallbacks
 {
-    private RoomList roomList = new RoomList();
-    private List<RoomButton> roomButtonList = new List<RoomButton>();
+    private const float Gap = 12f;
+    private const float Margin = 20f;
+    private const float StatusHeight = 48f;
+    private static readonly float HeaderClearance = GameStatusHudController.StagePanelTopMargin +
+        ResponsiveGameUiController.OnlineReturnButtonSize.y +
+        GameStatusHudController.PanelGap + GameStatusHudController.StagePanelHeight + 16f;
+
+    private readonly RoomList roomList = new RoomList();
+    private readonly List<RoomButton> roomButtons = new List<RoomButton>();
     private CanvasGroup canvasGroup;
+    private RectTransform listRect;
+    private Text status;
+    private string selectedRoom;
+    private Rect lastSafeArea;
 
-    private void Start() {
-        
-        canvasGroup = GetComponent<CanvasGroup>();
-        // ロビーに参加するまでは、全てのルーム参加ボタンを押せないようにする
-        canvasGroup.interactable = false;
-
-        // 全てのルーム参加ボタンを初期化する
-        int roomId = 1;
-        foreach (Transform child in transform) {
-            if (child.TryGetComponent<RoomButton>(out var roomButton)) {
-                roomButton.Init(roomId++,GetRoomName());
-                roomButton.SetPlayerCount(0);
-                roomButtonList.Add(roomButton);
-            }
-        }
-    }
-
-    protected virtual string GetRoomName(){
-        return "Normal";
-    }
-
-
-    public override void OnJoinedLobby() {
-        //Debug.Log("MatchmakingView:OnJoinedLobby");
-        // ロビーに参加したら、ルーム参加ボタンを押せるようにする
-        canvasGroup.interactable = true;
-    }
-
-    //自分がルームに入室していない場合、ロビーが更新された
-    public override void OnRoomListUpdate(List<RoomInfo> changedRoomList) {
-        //Debug.Log("OnRoomListUpdate");
-        roomList.Update(changedRoomList);
-        foreach (var roomButton in roomButtonList) {
-            if (roomList.TryGetRoomInfo(roomButton.RoomName, out var roomInfo)) {
-                roomButton.SetPlayerCount(roomInfo.PlayerCount); // プレイヤー数を最新化
-            } else {
-                roomButton.SetPlayerCount(0); // 該当ルームが削除された場合
-            }
-        }
-    }
-    // 自分がルームに入室した
-    public override void OnJoinedRoom()
+    private void Start()
     {
-        canvasGroup.interactable = false;
-    }
-/*
-    public List<RoomButton> GetRoomButtonList(){
-        return roomButtonList;
-    }
+        listRect = (RectTransform)transform;
+        listRect.anchorMin = Vector2.zero;
+        listRect.anchorMax = Vector2.one;
+        listRect.offsetMin = Vector2.zero;
+        listRect.offsetMax = Vector2.zero;
 
-    public void OnJoiningRoom() {
-        // ルーム参加処理中は、全てのルーム参加ボタンを押せないようにする
-        canvasGroup.interactable = false;
-    }
-*/
-    public override void OnJoinRoomFailed(short returnCode, string message) {
-        // ルームへの参加が失敗したら、再びルーム参加ボタンを押せるようにする
-        canvasGroup.interactable = true;
-    }
-
-    public RoomButton GetMatchRoomButton(string roomName){
-        foreach (var roomButton in roomButtonList)
+        canvasGroup = GetComponent<CanvasGroup>();
+        foreach (Transform child in transform)
         {
-            if (roomButton.RoomName == roomName)
-            {
-                return roomButton;
-            }
+            if (!child.TryGetComponent(out RoomButton roomButton)) continue;
+            roomButton.Init(roomButtons.Count + 1, GetRoomName());
+            roomButton.SetPlayerCount(0);
+            roomButton.JoinStarted += OnJoinStarted;
+            roomButtons.Add(roomButton);
         }
-        return null;
+
+        GameObject statusObject = new GameObject("LobbyStatus", typeof(RectTransform),
+            typeof(Text), typeof(Outline));
+        statusObject.transform.SetParent(transform, false);
+        status = statusObject.GetComponent<Text>();
+        status.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+        status.alignment = TextAnchor.MiddleCenter;
+        status.fontStyle = FontStyle.Bold;
+        status.color = Color.white;
+        status.raycastTarget = false;
+        status.resizeTextForBestFit = true;
+        status.resizeTextMinSize = 12;
+        status.resizeTextMaxSize = 28;
+        statusObject.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.95f);
+
+        SetStatus(PhotonNetwork.InLobby ? "SELECT A ROOM" : "CONNECTING…",
+            PhotonNetwork.InLobby);
+        Layout();
     }
 
+    protected virtual string GetRoomName() => "Normal";
 
-    public void HideOtherRoomButtons(string targetRoomName){
-        foreach (var roomButton in roomButtonList){
-            if (roomButton.RoomName != targetRoomName){
-                roomButton.gameObject.SetActive(false);
-            }
+    private void OnRectTransformDimensionsChange()
+    {
+        if (status != null) Layout();
+    }
+
+    private void Update()
+    {
+        if (lastSafeArea != Screen.safeArea) Layout();
+    }
+
+    private void Layout()
+    {
+        Vector2 size = listRect.rect.size;
+        if (size.x <= 0f || size.y <= 0f || roomButtons.Count == 0) return;
+        lastSafeArea = Screen.safeArea;
+        Vector4 safe = ResponsiveGameUiController.CalculateSafeInsets(size,
+            new Vector2(Screen.width, Screen.height), lastSafeArea);
+        Rect safeArea = Rect.MinMaxRect(safe.x, safe.w, size.x - safe.y, size.y - safe.z);
+        int count = selectedRoom == null ? roomButtons.Count : 1;
+        SetRect(status.rectTransform, CalculateControlRect(safeArea, -1, count));
+        int slot = 0;
+        foreach (RoomButton roomButton in roomButtons)
+        {
+            if (roomButton.gameObject.activeSelf)
+                SetRect((RectTransform)roomButton.transform,
+                    CalculateControlRect(safeArea, slot++, count));
         }
+    }
+
+    public static Rect CalculateControlRect(Rect safeArea, int slot, int count)
+    {
+        bool row = safeArea.width >= 610f || safeArea.height < 500f;
+        int columns = row ? count : 1;
+        int rows = row ? 1 : count;
+        float width = Mathf.Min(columns == 1 ? 300f : 210f,
+            (safeArea.width - 2f * Margin - (columns - 1) * Gap) / columns);
+        float top = safeArea.yMax - Mathf.Min(HeaderClearance, safeArea.height * 0.45f);
+        float roomHeight = Mathf.Min(104f,
+            (top - safeArea.yMin - Margin - StatusHeight - rows * Gap) / rows);
+        float groupHeight = StatusHeight + rows * (roomHeight + Gap);
+        float groupTop = (top + safeArea.yMin + Margin + groupHeight) * 0.5f;
+        if (slot < 0)
+            return new Rect(safeArea.xMin + Margin, groupTop - StatusHeight,
+                safeArea.width - 2f * Margin, StatusHeight);
+
+        float groupWidth = columns * width + (columns - 1) * Gap;
+        float x = safeArea.center.x - groupWidth * 0.5f + (row ? slot * (width + Gap) : 0f);
+        float y = groupTop - StatusHeight - (row ? 1 : slot + 1) * (roomHeight + Gap);
+        return new Rect(x, y, width, roomHeight);
+    }
+
+    private static void SetRect(RectTransform control, Rect bounds)
+    {
+        control.anchorMin = control.anchorMax = Vector2.zero;
+        control.pivot = Vector2.zero;
+        control.anchoredPosition = bounds.position;
+        control.sizeDelta = bounds.size;
+    }
+
+    private void SetStatus(string message, bool canJoin)
+    {
+        if (status == null) return;
+        status.text = message;
+        canvasGroup.interactable = canJoin;
+    }
+
+    public override void OnJoinedLobby()
+    {
+        roomList.Clear();
+        foreach (RoomButton roomButton in roomButtons) roomButton.SetPlayerCount(0);
+        SetStatus("SELECT A ROOM", true);
+    }
+
+    public override void OnRoomListUpdate(List<RoomInfo> changedRooms)
+    {
+        roomList.Update(changedRooms);
+        foreach (RoomButton roomButton in roomButtons)
+        {
+            if (roomList.TryGetRoomInfo(roomButton.RoomName, out RoomInfo roomInfo))
+                roomButton.SetPlayerCount(roomInfo.PlayerCount, roomInfo.IsOpen);
+            else
+                roomButton.SetPlayerCount(0);
+        }
+    }
+
+    private void OnJoinStarted() => SetStatus("JOINING ROOM…", false);
+
+    public override void OnJoinRoomFailed(short returnCode, string message)
+    {
+        SetStatus("COULD NOT JOIN. SELECT A ROOM TO RETRY.", true);
+    }
+
+    public override void OnCreateRoomFailed(short returnCode, string message)
+    {
+        OnJoinRoomFailed(returnCode, message);
+    }
+
+    public override void OnDisconnected(DisconnectCause cause)
+    {
+        selectedRoom = null;
+        foreach (RoomButton roomButton in roomButtons)
+            roomButton.gameObject.SetActive(true);
+        SetStatus("CONNECTION LOST", false);
+        if (status != null) Layout();
+    }
+
+    public void ShowWaitingRoom(string roomName, int playerCount)
+    {
+        selectedRoom = roomName;
+        foreach (RoomButton roomButton in roomButtons)
+        {
+            bool selected = roomButton.RoomName == roomName;
+            roomButton.gameObject.SetActive(selected);
+            if (selected) roomButton.SetPlayerCount(playerCount);
+        }
+        SetStatus("WAITING FOR PLAYERS", false);
+        Layout();
     }
 }

@@ -193,6 +193,16 @@ public sealed class StageVariationDirector : MonoBehaviour
 
     public bool ReservesCrateCell(int x, int z) => crateFreeCells.Contains(new Vector2Int(x, z));
 
+    public void ReserveSpawnExit(Vector3 position, int width, int depth)
+    {
+        Vector2Int cell = ToGridCell(position);
+        int inwardX = cell.x < width * 0.5f ? 1 : -1;
+        int inwardZ = cell.y < depth * 0.5f ? 1 : -1;
+        crateFreeCells.Add(cell);
+        crateFreeCells.Add(cell + new Vector2Int(inwardX, 0));
+        crateFreeCells.Add(cell + new Vector2Int(0, inwardZ));
+    }
+
     public bool IsSlidingRailCell(Vector3 position) => slidingRailCells.Contains(ToGridCell(position));
 
     public bool SlidingBlockOccupies(Vector3 cell)

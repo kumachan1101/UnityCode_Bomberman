@@ -80,6 +80,7 @@ public sealed class GameStatusHudController : MonoBehaviour
     private Text audioText;
     private Image audioButtonImage;
     private Player_Base localPlayer;
+    private RoomListUI onlineRoomList;
     private string modeName = "BATTLE";
     private int lastValidStage = 1;
     private float nextRefreshTime;
@@ -129,6 +130,9 @@ public sealed class GameStatusHudController : MonoBehaviour
     public void ConfigureMode(string displayName)
     {
         modeName = string.IsNullOrEmpty(displayName) ? "BATTLE" : displayName;
+        bool online = modeName.StartsWith("ONLINE ", System.StringComparison.Ordinal);
+        onlineRoomList = online ? FindObjectOfType<RoomListUI>() : null;
+        LayoutHud();
         RefreshStage();
     }
 
@@ -328,9 +332,11 @@ public sealed class GameStatusHudController : MonoBehaviour
             canvasSize, safe);
         stagePanel.sizeDelta = new Vector2(
             Mathf.Min(360f, centerHudWidth), StagePanelHeight);
+        float returnButtonHeight = onlineRoomList != null
+            ? ResponsiveGameUiController.OnlineReturnButtonSize.y
+            : ResponsiveGameUiController.ReturnButtonSize.y;
         stagePanel.anchoredPosition = new Vector2((safe.x - safe.y) * 0.5f,
-            -(safe.z + StagePanelTopMargin +
-              ResponsiveGameUiController.ReturnButtonSize.y + PanelGap +
+            -(safe.z + StagePanelTopMargin + returnButtonHeight + PanelGap +
               StagePanelHeight * 0.5f));
 
         preparingPanel.anchorMin = preparingPanel.anchorMax = new Vector2(0.5f, 0.5f);
@@ -395,7 +401,8 @@ public sealed class GameStatusHudController : MonoBehaviour
         stageText.text = FormatStageTitle(modeName, lastValidStage, stageCount);
 
         bool preparing = manager != null && !manager.GetSetUp();
-        preparingPanel.gameObject.SetActive(preparing);
+        bool browsingRooms = onlineRoomList != null && onlineRoomList.isActiveAndEnabled;
+        preparingPanel.gameObject.SetActive(preparing && !browsingRooms);
         statusPanel.gameObject.SetActive(!preparing);
         if (gestureInput != null) gestureInput.SetStageControlsAvailable(!preparing);
     }

@@ -12,6 +12,9 @@ public class BlockCreateManager_Online : BlockCreateManager {
         stageDirector = gameObject.GetComponent<StageVariationDirector>();
         if (stageDirector == null) stageDirector = gameObject.AddComponent<StageVariationDirector>();
         stageDirector.Apply(GetStageProfile(), GameManager.xmax, GameManager.zmax);
+        foreach (Vector3 spawn in PlayerPositionManager_Online.CalculateStartPositions(
+            GameManager.xmax, GameManager.zmax))
+            stageDirector.ReserveSpawnExit(spawn, GameManager.xmax, GameManager.zmax);
     }
 
     protected override void CreateBrokenBlockManager()

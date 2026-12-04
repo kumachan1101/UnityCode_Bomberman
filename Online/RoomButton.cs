@@ -1,3 +1,4 @@
+using System;
 using Photon.Pun;
 using Photon.Realtime;
 using TMPro;
@@ -6,59 +7,61 @@ using UnityEngine.UI;
 
 public class RoomButton : MonoBehaviour
 {
-    [SerializeField]
-    private int MaxPlayers = 0;
-
-    [SerializeField]
-    private TextMeshProUGUI label = default;
+    [SerializeField] private int MaxPlayers;
+    [SerializeField] private TextMeshProUGUI label;
 
     private Button button;
 
-
     public string RoomName { get; private set; }
-
-    private string lobbyName = "Default"; // ← 追加：ロビー名
+    public event Action JoinStarted;
 
     public void Init(int roomId, string lobbyName)
     {
-        this.lobbyName = lobbyName;
         MaxPlayers = roomId + 1;
-
-        RoomName = $"{lobbyName}_Room{MaxPlayers}P"; // ← ロビーごとにルーム名が変わる
-
-        button = GetComponent<Button>();
-        button.interactable = false;
-        button.onClick.AddListener(OnButtonClick);
-    }
-/*
-    public void Init(int roomId) {
-        MaxPlayers = roomId+1;
-        RoomName = $"Room{MaxPlayers}P";
-
+        // Previous clients replace the return canvas and spawn players before the room fills.
+        RoomName = $"{lobbyName}_v2_Room{MaxPlayers}P";
         button = GetComponent<Button>();
         button.interactable = false;
         button.onClick.AddListener(OnButtonClick);
 
+        button.targetGraphic.color = Color.white;
+        ColorBlock colors = button.colors;
+        colors.normalColor = new Color(0.075f, 0.19f, 0.34f);
+        colors.highlightedColor = new Color(0.11f, 0.32f, 0.55f);
+        colors.pressedColor = new Color(0.045f, 0.13f, 0.24f);
+        colors.selectedColor = colors.highlightedColor;
+        colors.disabledColor = new Color(0.09f, 0.13f, 0.2f);
+        button.colors = colors;
+
+        RectTransform labelRect = label.rectTransform;
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(6f, 4f);
+        labelRect.offsetMax = new Vector2(-6f, -4f);
+        label.alignment = TextAlignmentOptions.Center;
+        label.fontStyle = TMPro.FontStyles.Bold;
+        label.color = Color.white;
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 12f;
+        label.fontSizeMax = 28f;
+        label.overflowMode = TextOverflowModes.Truncate;
+        label.raycastTarget = false;
     }
-*/
-    private void OnButtonClick() {
-        // ルーム参加処理中は、全ての参加ボタンを押せないようにする
-        //matchmakingView.OnJoiningRoom();
 
-        // ボタンに対応したルーム名のルームに参加する（ルームが存在しなければ作成してから参加する）
-        var roomOptions = new RoomOptions();
-
-        roomOptions.CleanupCacheOnLeave = true; // プレイヤー退出時にキャッシュを削除
-        roomOptions.PlayerTtl = 0; // プレイヤー情報を即座に削除
-        roomOptions.EmptyRoomTtl = 0; // ルームが空なら即座に削除
+    private void OnButtonClick()
+    {
+        var roomOptions = new RoomOptions
+        {
+            CleanupCacheOnLeave = true,
+            PlayerTtl = 0,
+            EmptyRoomTtl = 0,
+            MaxPlayers = MaxPlayers
+        };
         PhotonNetwork.AutomaticallySyncScene = true;
 
-        roomOptions.MaxPlayers = MaxPlayers;
-        // ルーム一覧を受信しているロビーと、実際にルームを作るロビーを一致させる。
-        // 以前は常に Default ロビーへ作成していたため、Lobby1/Lobby2 側の
-        // 待機人数が 0 のままになり、別クライアントから部屋が見えなかった。
-        PhotonNetwork.JoinOrCreateRoom(RoomName, roomOptions,
-            ResolveTargetLobby(PhotonNetwork.CurrentLobby));
+        if (PhotonNetwork.JoinOrCreateRoom(RoomName, roomOptions,
+                ResolveTargetLobby(PhotonNetwork.CurrentLobby)))
+            JoinStarted?.Invoke();
     }
 
     public static TypedLobby ResolveTargetLobby(TypedLobby currentLobby)
@@ -68,17 +71,10 @@ public class RoomButton : MonoBehaviour
             : TypedLobby.Default;
     }
 
-    public void SetPlayerCount(int playerCount) {
-        label.text = $"{RoomName}\n{playerCount} / {MaxPlayers}";
-
-        // ルームが満員でない時のみ、ルーム参加ボタンを押せるようにする
-        button.interactable = (playerCount < MaxPlayers);
-    }
-
-    public bool GetIsMax(int playerCount){
-        if(playerCount >= MaxPlayers){
-            return true;
-        }
-        return false;
+    public void SetPlayerCount(int playerCount, bool isOpen = true)
+    {
+        string occupancy = isOpen ? $"{playerCount} / {MaxPlayers}" : "IN MATCH";
+        label.text = $"{MaxPlayers} PLAYERS\n{occupancy}";
+        button.interactable = isOpen && playerCount < MaxPlayers;
     }
 }

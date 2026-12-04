@@ -9,6 +9,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
     public static readonly Vector2 BombButtonSize = new Vector2(196f, 196f);
     public static readonly Vector2 MovementJoystickSize = new Vector2(248f, 248f);
     public static readonly Vector2 ReturnButtonSize = new Vector2(240f, 76f);
+    public static readonly Vector2 OnlineReturnButtonSize = new Vector2(280f, 104f);
     // 420x64 is a little over twice the previous visible area (300x42) while
     // still fitting all eight players in one 720p column.
     public static readonly Vector2 PowerGaugeSize = new Vector2(420f, 64f);
@@ -124,6 +125,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         Transform root = canvas.transform;
         return root.Find("JoystickPlayer") != null || root.Find("bom") != null ||
             root.Find("ReturnTitle") != null || root.Find("SpawnPlayer") != null ||
+            root.Find("MatchmakingView") != null ||
             canvas.GetComponent<PowerGage_Slider>() != null;
     }
 
@@ -219,13 +221,14 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
         if (canvasRect == null || button == null) return;
         Vector4 safe = GetSafeInsets(canvasRect);
         Vector2 canvasSize = GetCanvasSize(canvasRect);
+        bool online = canvas.GetComponent<ButtonClickScript_Online>() != null;
+        Vector2 preferredSize = online ? OnlineReturnButtonSize : ReturnButtonSize;
         float centerWidth = CalculateTopCenterHudWidth(canvasSize, safe);
-        Vector2 buttonSize = new Vector2(
-            Mathf.Min(ReturnButtonSize.x, centerWidth), ReturnButtonSize.y);
+        Vector2 buttonSize = new Vector2(Mathf.Min(preferredSize.x, centerWidth), preferredSize.y);
         button.anchorMin = button.anchorMax = new Vector2(0.5f, 1f);
         button.pivot = new Vector2(0.5f, 0.5f);
         button.sizeDelta = buttonSize;
-        button.anchoredPosition = new Vector2(0f,
+        button.anchoredPosition = new Vector2((safe.x - safe.y) * 0.5f,
             -(safe.z + Margin + buttonSize.y * 0.5f));
         Image image = button.GetComponent<Image>();
         if (image != null) image.color = new Color(0.055f, 0.16f, 0.3f, 0.96f);
@@ -241,7 +244,7 @@ public sealed class ResponsiveGameUiController : MonoBehaviour
             uiButton.colors = colors;
         }
         Text label = button.GetComponentInChildren<Text>(true);
-        if (label != null) label.text = "TITLE";
+        if (label != null) label.text = online ? "BACK TO MENU" : "TITLE";
         ConfigureLabel(label, 20, 38);
         ConfigureHighContrastLabel(label);
     }

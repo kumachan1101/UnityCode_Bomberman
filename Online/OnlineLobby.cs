@@ -25,8 +25,8 @@ public class OnlineLobby : MonoBehaviourPunCallbacks
     {
         // タイトルへ戻った直後は前の切断処理が残る場合がある。
         // このシーンがまだ有効なら、切断完了後に接続をやり直す。
-        if (connectionWanted && isActiveAndEnabled)
-            StartConnectRoutine();
+        if (connectionWanted && isActiveAndEnabled && IsRetryable(cause))
+            StartConnectRoutine(1f);
     }
 
     public override void OnDisable()
@@ -40,14 +40,30 @@ public class OnlineLobby : MonoBehaviourPunCallbacks
         base.OnDisable();
     }
 
-    private void StartConnectRoutine()
+    private static bool IsRetryable(DisconnectCause cause)
     {
-        if (!isActiveAndEnabled || connectRoutine != null) return;
-        connectRoutine = StartCoroutine(ConnectWhenPreviousSessionIsClosed());
+        return cause == DisconnectCause.DisconnectByClientLogic ||
+            cause == DisconnectCause.ExceptionOnConnect ||
+            cause == DisconnectCause.DnsExceptionOnConnect ||
+            cause == DisconnectCause.Exception ||
+            cause == DisconnectCause.SendException ||
+            cause == DisconnectCause.ReceiveException ||
+            cause == DisconnectCause.ServerTimeout ||
+            cause == DisconnectCause.ClientTimeout;
     }
 
-    private IEnumerator ConnectWhenPreviousSessionIsClosed()
+    private void StartConnectRoutine(float delay = 0f)
     {
+        if (!isActiveAndEnabled || connectRoutine != null) return;
+        connectRoutine = StartCoroutine(ConnectWhenPreviousSessionIsClosed(delay));
+    }
+
+    private IEnumerator ConnectWhenPreviousSessionIsClosed(float delay)
+    {
+        if (delay > 0f)
+            yield return new WaitForSecondsRealtime(delay);
+        else
+            yield return null;
         while (connectionWanted &&
                PhotonNetwork.NetworkClientState == ClientState.Disconnecting)
             yield return null;
