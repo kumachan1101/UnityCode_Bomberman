@@ -175,6 +175,103 @@ public class ModernVisualStyleTests
         Object.DestroyImmediate(teamMaterial);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ExplosionPoolKeepsActiveBlastsSeparateWhenEverySlotIsInUse(bool duplicateReturn)
+    {
+        const string tag = ExplosionTypes.Explosion2;
+        GameObject root = new GameObject("Explosion pool test");
+        GameObject prefab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        prefab.name = tag;
+        var pool = root.AddComponent<ObjectPooler_Local>();
+        pool.pools.Add(new ObjectPooler_Base.Pool { tag = tag, prefab = prefab, size = 1 });
+        pool.InitializePool();
+        GameObject first = pool.DequeueObject(tag);
+        GameObject second = null;
+        try
+        {
+            if (duplicateReturn)
+            {
+                pool.EnqueueObject(tag, first);
+                pool.EnqueueObject(tag, first);
+                Assert.That(pool.DequeueObject(tag), Is.SameAs(first));
+            }
+
+            Vector3 groundPosition = new Vector3(4f, 0f, 5f);
+            first.transform.position = groundPosition;
+            var inlay = ModernVisualStyle.ApplyGroundInlay(first);
+
+            second = pool.DequeueObject(tag);
+            Assert.That(second, Is.Not.Null, "New blasts must still be available when all slots are in use.");
+            Assert.That(second, Is.Not.SameAs(first), "A ground effect and a live blast must have separate instances.");
+            second.transform.position = new Vector3(7f, 1f, 7f);
+            Assert.That(first.transform.position, Is.EqualTo(groundPosition));
+            Assert.That(first.activeSelf && inlay.IsVisible, Is.True);
+        }
+        finally
+        {
+            if (second != null && second != first) Object.DestroyImmediate(second);
+            if (first != null) Object.DestroyImmediate(first);
+            Object.DestroyImmediate(prefab);
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void GroundColorSurvivesPoolExhaustionAndRepeatedRecoloring()
+    {
+        var world = new GameObject("Explosion manager test");
+        var nextWorld = new GameObject("Next-stage explosion manager");
+        try
+        {
+            var manager = world.AddComponent<ExplosionManager_CpuMode>();
+            manager.Initialize(PoolerType.Local);
+            const string red = ExplosionTypes.Explosion1;
+            const string blue = ExplosionTypes.Explosion2;
+            Vector3 position = new Vector3(5f, 0f, 5f);
+            GameObject original = manager.DequeueObject(red);
+            ModernExplosionBody blast = ModernVisualStyle.ApplyExplosion(original);
+            original.transform.position = position;
+            manager.UpdateGroundExplosion(original);
+
+            Assert.That(manager.GetExplosionList().Single(), Is.SameAs(original));
+            Assert.That(blast.IsPlaying, Is.False);
+            Assert.That(original.GetComponent<ModernGroundInlayVisual>().IsVisible, Is.True);
+            manager.Rainbow(red);
+            Assert.That(manager.GetExplosionList().Single(), Is.SameAs(original));
+
+            // Occupy every initially allocated blue object before repainting the floor blue.
+            var pool = world.GetComponent<ObjectPooler_Base>();
+            int warmCapacity = pool.GetObjectPoolByTag()[blue].Count;
+            for (int i = 0; i < warmCapacity; i++) manager.DequeueObject(blue);
+            Assert.That(pool.GetObjectPoolByTag()[blue], Is.Empty);
+
+            for (int i = 0; i < 1600; i++)
+            {
+                string target = i % 2 == 0 ? blue : red;
+                manager.Rainbow(target);
+                GameObject current = manager.GetExplosionList().Single();
+                Assert.That(manager.GetExplosionType(current.name), Is.EqualTo(target));
+                Assert.That(current.transform.position, Is.EqualTo(position));
+                Assert.That(current.GetComponent<ModernGroundInlayVisual>().IsVisible, Is.True);
+            }
+
+            GameObject last = manager.GetExplosionList().Single();
+            manager.Rainbow("Unknown explosion type");
+            Assert.That(manager.GetExplosionList().Single(), Is.SameAs(last));
+            Assert.That(nextWorld.AddComponent<ExplosionManager_CpuMode>().GetExplosionList(), Is.Empty);
+
+            manager.EnqueueObject(last);
+            Assert.That(manager.GetExplosionList(), Is.Empty);
+            Assert.That(last.activeSelf, Is.False);
+        }
+        finally
+        {
+            Object.DestroyImmediate(nextWorld);
+            Object.DestroyImmediate(world);
+        }
+    }
+
     [Test]
     public void PersistentExplosionColorBecomesAThinReadableGroundInlay()
     {

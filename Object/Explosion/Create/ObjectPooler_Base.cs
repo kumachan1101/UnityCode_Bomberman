@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 public class ObjectPooler_Base : MonoBehaviour
@@ -12,30 +11,30 @@ public class ObjectPooler_Base : MonoBehaviour
         public int size;
     }
 
+    private static readonly Vector3 DormantPosition = new Vector3(0f, -100f, 0f);
+
     [SerializeField] public List<Pool> pools = new List<Pool>();
-    protected Queue<GameObject> objectPoolQueue;
     protected Dictionary<string, GameObject> prefabByTag;
     protected Dictionary<string, Queue<GameObject>> objectPoolByTag;
+    private readonly Dictionary<GameObject, string> leasedObjects = new Dictionary<GameObject, string>();
 
     protected GameObject CreateObject(GameObject prefab)
     {
-        // ローカルでオブジェクトをインスタンス化
-        GameObject gobj = Instantiate(prefab, new Vector3(0, -100, 0), Quaternion.identity);
-        AddExplostionComponent(gobj);
-        return gobj;
+        GameObject instance = Instantiate(prefab, DormantPosition, Quaternion.identity, transform);
+        AddExplostionComponent(instance);
+        return instance;
     }
-    virtual protected void AddExplostionComponent(GameObject instance){}
+
+    protected virtual void AddExplostionComponent(GameObject instance) { }
 
     public Dictionary<string, Queue<GameObject>> GetObjectPoolByTag()
     {
         return objectPoolByTag;
     }
 
-    public void SetObjectActive_RPC(GameObject gObj, bool isActive)
+    public void SetObjectActive_RPC(GameObject obj, bool isActive)
     {
-        gObj.SetActive(isActive);
-        // 常にアクティブにしようとすると、ゲーム開始時に固まってしまう。
-        //gObj.SetActive(true);
+        obj.SetActive(isActive);
     }
 
     public void InitializePool()
@@ -45,76 +44,64 @@ public class ObjectPooler_Base : MonoBehaviour
 
         foreach (Pool pool in pools)
         {
-            prefabByTag[pool.tag] = pool.prefab;
-            objectPoolByTag[pool.tag] = new Queue<GameObject>();
-
-            for (int i = 0; i < pool.size; i++)
+            prefabByTag.Add(pool.tag, pool.prefab);
+            var available = new Queue<GameObject>();
+            objectPoolByTag.Add(pool.tag, available);
+            for (int i = 0; i < pool.size && pool.prefab != null; i++)
             {
-                GameObject obj = CreateObject(pool.prefab);
-                //obj.GetComponent<Explosion_Base>().SetID(i);
-                SetObjectActive_RPC(obj, false);
-                objectPoolByTag[pool.tag].Enqueue(obj); // タグごとのキューに格納
+                GameObject instance = CreateObject(pool.prefab);
+                SetObjectActive_RPC(instance, false);
+                available.Enqueue(instance);
             }
         }
     }
 
-    // 指定されたタグと位置に一致するGameObjectを取得するメソッド
     public GameObject GetObjectByTagAndPosition(string tag, Vector3 position)
     {
-        // タグが存在するか確認
-        if (objectPoolByTag.ContainsKey(tag))
+        if (tag != null && objectPoolByTag.TryGetValue(tag, out Queue<GameObject> available))
         {
-            Queue<GameObject> poolQueue = objectPoolByTag[tag];
-
-            // キューの中を検索
-            foreach (GameObject obj in poolQueue)
+            foreach (GameObject obj in available)
             {
-                if (obj.transform.position == position)
-                {
-                    return obj; // 一致するオブジェクトを返す
-                }
+                if (obj != null && obj.transform.position == position)
+                    return obj;
             }
         }
 
         Debug.LogWarning($"No GameObject found with tag: {tag} at position: {position}");
-        return null; // 見つからなかった場合はnullを返す
+        return null;
     }
 
     public void EnqueueObject(string tag, GameObject obj)
     {
-        if (obj != null)
-        {
-            obj.transform.position = new Vector3(0, -100, 0); // オブジェクトの位置を変更
-            SetObjectActive_RPC(obj, false);
-            objectPoolByTag[tag].Enqueue(obj); // タグごとのキューにエンキュー
-        }
-        else
-        {
-            if (obj == null)
-            {
-                Debug.LogWarning("enqueue a null");
-            }
-            if (!obj.activeInHierarchy)
-            {
-                Debug.LogWarning("inactive object.");
-            }
-        }
-        //Debug.Log(tag+":"+objectPoolByTag[tag].Count);
+        if (obj == null || !leasedObjects.TryGetValue(obj, out string leasedTag) || leasedTag != tag)
+            return;
+
+        leasedObjects.Remove(obj);
+        if (obj.TryGetComponent(out Explosion_Base explosion))
+            explosion.ReqCancel();
+        SetObjectActive_RPC(obj, false);
+        obj.transform.position = DormantPosition;
+        objectPoolByTag[leasedTag].Enqueue(obj);
     }
 
     public GameObject DequeueObject(string tag)
     {
-        if (objectPoolByTag.ContainsKey(tag) && objectPoolByTag[tag].Count > 0)
+        if (tag == null || !prefabByTag.TryGetValue(tag, out GameObject prefab) || prefab == null)
         {
-            GameObject obj = objectPoolByTag[tag].Dequeue(); // タグごとのキューから取り出す
-
-            SetObjectActive_RPC(obj, true); // オブジェクトをアクティブにする
-            //Debug.Log(tag+":"+objectPoolByTag[tag].Count);
-            return obj; // 条件に合うオブジェクトを返す
+            Debug.LogWarning($"No explosion prefab registered for tag: {tag}");
+            return null;
         }
 
-        Debug.LogWarning("No available objects with tag \"" + tag + "\".");
-        return null;
-    }
+        Queue<GameObject> available = objectPoolByTag[tag];
+        GameObject instance = null;
+        while (instance == null && available.Count > 0)
+            instance = available.Dequeue();
 
+        // The configured size is the warm-up capacity. Allocate for a peak and
+        // keep the instance for reuse rather than interrupting an existing flame.
+        if (instance == null) instance = CreateObject(prefab);
+        leasedObjects.Add(instance, tag);
+        SetObjectActive_RPC(instance, true);
+        return instance;
+    }
 }

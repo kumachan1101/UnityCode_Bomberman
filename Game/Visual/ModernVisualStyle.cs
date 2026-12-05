@@ -177,6 +177,7 @@ public static class ModernVisualStyle
     public static ModernGroundInlayVisual ApplyGroundInlay(GameObject target)
     {
         if (target == null) return null;
+        if (target.TryGetComponent(out ModernExplosionBody blast)) blast.Stop();
         ModernGroundInlayVisual visual = target.GetComponent<ModernGroundInlayVisual>();
         if (visual == null) visual = target.AddComponent<ModernGroundInlayVisual>();
         visual.Show();
@@ -1117,6 +1118,11 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
     private void OnDisable()
     {
+        Stop();
+    }
+
+    public void Stop()
+    {
         IsPlaying = false;
         if (fireRenderer != null) fireRenderer.enabled = false;
         if (hotRenderer != null) hotRenderer.enabled = false;
@@ -1164,9 +1170,7 @@ public sealed class ModernExplosionBody : MonoBehaviour
         hotRenderer.SetPropertyBlock(hotProperties);
 
         if (normalized < 1f) return;
-        IsPlaying = false;
-        fireRenderer.enabled = false;
-        hotRenderer.enabled = false;
+        Stop();
     }
 
     private void EnsureInitialized()
