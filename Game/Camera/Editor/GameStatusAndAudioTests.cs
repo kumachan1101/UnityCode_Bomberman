@@ -289,6 +289,56 @@ public sealed class GameStatusAndAudioTests
     }
 
     [UnityTest]
+    public IEnumerator OpponentHudTracksSurvivingTeamsWhileLocalPlayerIsOut()
+    {
+        EventDispatcher dispatcher = new GameObject("EventDispatcher").AddComponent<EventDispatcher>();
+        new GameObject("GameManager").AddComponent<GameManager>();
+        var canvas = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+        GameStatusHudController hud = canvas.AddComponent<GameStatusHudController>();
+        hud.ConfigureMode("TOWER BATTLE");
+        Transform opponents = canvas.transform.Find("OpponentStatus");
+        Text total = opponents.Find("Total").GetComponent<Text>();
+        Text blue = opponents.Find("Team2").GetComponent<Text>();
+        Text green = opponents.Find("Team3").GetComponent<Text>();
+        var local = new GameObject("Player1").AddComponent<Player>();
+        new GameObject("Player1").AddComponent<Player_CpuMode>();
+        var blueFirst = new GameObject("Player2").AddComponent<Player_CpuMode>();
+        var blueSecond = new GameObject("Player2").AddComponent<Player_CpuMode>();
+        var greenPlayer = new GameObject("Player3").AddComponent<Player_CpuMode>();
+        yield return null;
+        Assert.That(opponents.gameObject.activeSelf, Is.False);
+
+        dispatcher.DispatchEvent(new CompleteBlockCreateEvent());
+        hud.RefreshNow();
+        Assert.That(opponents.gameObject.activeSelf, Is.True);
+        Assert.That(opponents.GetComponent<Image>().raycastTarget, Is.False);
+        Assert.That(total.text, Is.EqualTo("ENEMIES 3"));
+        Assert.That(opponents.Find("Team1").gameObject.activeSelf, Is.False);
+        Assert.That(blue.text, Does.Contain(">P2</color>\n2"));
+        Assert.That(green.text, Does.Contain(">P3</color>\n1"));
+
+        Object.Destroy(local.gameObject);
+        Object.Destroy(blueFirst.gameObject);
+        yield return null;
+        hud.RefreshNow();
+        Assert.That(total.text, Is.EqualTo("ENEMIES 2"));
+        Assert.That(blue.text, Does.Contain("\n1"));
+
+        Object.Destroy(blueSecond.gameObject);
+        Object.Destroy(greenPlayer.gameObject);
+        yield return null;
+        hud.RefreshNow();
+        Assert.That(total.text, Is.EqualTo("ENEMIES 0"));
+        Assert.That(blue.gameObject.activeSelf || green.gameObject.activeSelf, Is.False);
+
+        new GameObject("Player2").AddComponent<Player_CpuMode>();
+        yield return null;
+        hud.RefreshNow();
+        Assert.That(total.text, Is.EqualTo("ENEMIES 1"));
+        Assert.That(blue.gameObject.activeSelf, Is.True);
+    }
+
+    [UnityTest]
     public IEnumerator ConsecutiveBombsKeepTypeAndIndependentDropMode()
     {
         GameObject playerObject = new GameObject("Player1");

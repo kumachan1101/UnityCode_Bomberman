@@ -40,7 +40,7 @@ public sealed class PlayerPowerOverlay : MonoBehaviour
     private readonly List<Rect> blockedAreas = new List<Rect>();
     private readonly Vector3[] corners = new Vector3[4];
     private static readonly string[] HudAreaNames =
-        { "ReturnTitle", "StageStatus", "ItemStatus", "JoystickPlayer" };
+        { "ReturnTitle", "StageStatus", "OpponentStatus", "ItemStatus", "JoystickPlayer" };
     private readonly RectTransform[] hudAreas = new RectTransform[HudAreaNames.Length];
     private RectTransform layer;
     private Canvas gameCanvas;

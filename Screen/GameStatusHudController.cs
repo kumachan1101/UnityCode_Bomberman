@@ -64,21 +64,33 @@ public sealed class GameStatusHudController : MonoBehaviour
     private const float CellGap = 5f;
     private const int CoreCellCount = 4;
     private const int AbilityCellCount = 5;
+    private const int TeamCount = 4;
+    private const float OpponentHeadingHeight = 38f;
+    private const float OpponentPanelHeight = 106f;
+    private const float OpponentPanelMaximumWidth = 280f;
 
     private static readonly Dictionary<HudIcon, Texture2D> iconTextures =
         new Dictionary<HudIcon, Texture2D>();
 
     private readonly Dictionary<string, StatusCell> cells =
         new Dictionary<string, StatusCell>();
+    private readonly HashSet<Player_Base> players = new HashSet<Player_Base>();
+    private readonly int[] opponentCounts = new int[TeamCount + 1];
+    private readonly int[] displayedOpponentCounts = new int[TeamCount + 1];
+    private readonly Text[] opponentLabels = new Text[TeamCount + 1];
+    private readonly string[] opponentTeamLabels = new string[TeamCount + 1];
 
     private RectTransform stagePanel;
     private RectTransform preparingPanel;
     private RectTransform statusPanel;
+    private RectTransform opponentPanel;
     private TouchGestureInputController gestureInput;
     private Text stageText;
     private Text audioText;
+    private Text opponentTotal;
     private Image audioButtonImage;
     private Player_Base localPlayer;
+    private int localTeam;
     private RoomListUI onlineRoomList;
     private string modeName = "BATTLE";
     private int lastValidStage = 1;
@@ -100,7 +112,7 @@ public sealed class GameStatusHudController : MonoBehaviour
     {
         Player_Base.onPlayerAdded.AddListener(OnPlayerAdded);
         Player_Base.onPlayerRemoved.AddListener(OnPlayerRemoved);
-        FindLocalPlayer();
+        foreach (Player_Base player in FindObjectsOfType<Player_Base>()) OnPlayerAdded(player);
         RefreshNow();
     }
 
@@ -108,7 +120,9 @@ public sealed class GameStatusHudController : MonoBehaviour
     {
         Player_Base.onPlayerAdded.RemoveListener(OnPlayerAdded);
         Player_Base.onPlayerRemoved.RemoveListener(OnPlayerRemoved);
+        players.Clear();
         localPlayer = null;
+        localTeam = 0;
     }
 
     private void Update()
@@ -137,10 +151,11 @@ public sealed class GameStatusHudController : MonoBehaviour
 
     public void RefreshNow()
     {
-        if (localPlayer == null) FindLocalPlayer();
+        if (!IsLocalPlayer(localPlayer)) FindLocalPlayer();
         RefreshStage();
         RefreshAudioStatus();
         RefreshItemStatus();
+        RefreshOpponentStatus();
     }
 
     public string GetCellValue(string key)
@@ -255,7 +270,44 @@ public sealed class GameStatusHudController : MonoBehaviour
         CreateStatusCell("Invincible", "SHIELD", HudIcon.Invincible, font);
         CreateStatusCell("Magnet", "MAGNET", HudIcon.Magnet, font);
 
+        BuildOpponentPanel(font);
         LayoutHud();
+    }
+
+    private void BuildOpponentPanel(Font font)
+    {
+        opponentPanel = CreatePanel("OpponentStatus", transform,
+            new Color(0.035f, 0.055f, 0.085f, 0.95f));
+        opponentPanel.sizeDelta = new Vector2(0f, OpponentHeadingHeight);
+        opponentTotal = CreateText("Total", opponentPanel, font, 29,
+            TextAnchor.MiddleCenter, FontStyle.Bold);
+        opponentTotal.text = "ENEMIES 0";
+        opponentTotal.resizeTextForBestFit = true;
+        opponentTotal.resizeTextMinSize = 16;
+        opponentTotal.resizeTextMaxSize = 29;
+        RectTransform total = opponentTotal.rectTransform;
+        total.anchorMin = new Vector2(0f, 1f);
+        total.anchorMax = Vector2.one;
+        total.offsetMin = new Vector2(4f, -OpponentHeadingHeight);
+        total.offsetMax = new Vector2(-4f, 0f);
+
+        for (int team = 1; team <= TeamCount; team++)
+        {
+            Text label = CreateText("Team" + team, opponentPanel, font, 27,
+                TextAnchor.MiddleCenter, FontStyle.Bold);
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 15;
+            label.resizeTextMaxSize = 27;
+            label.gameObject.SetActive(false);
+            opponentLabels[team] = label;
+
+            string material = MaterialResolver.GetBomMaterialByPlayerName("Player" + team);
+            Color teamColor = ModernTeamIdentity.FromMaterialType(material, Color.white);
+            string readableColor = ColorUtility.ToHtmlStringRGB(Color.Lerp(teamColor, Color.white, 0.35f));
+            opponentTeamLabels[team] = $"<color=#{readableColor}>P{team}</color>";
+        }
+
+        opponentPanel.gameObject.SetActive(false);
     }
 
     private void CreateStatusCell(string key, string caption, HudIcon iconType, Font font)
@@ -353,6 +405,13 @@ public sealed class GameStatusHudController : MonoBehaviour
         statusPanel.anchoredPosition = new Vector2(
             statusLane.x - canvasSize.x * 0.5f, statusLane.y);
 
+        Rect opponentBounds = CalculateOpponentPanelBounds(canvasSize, safe);
+        opponentPanel.anchorMin = opponentPanel.anchorMax = Vector2.up;
+        opponentPanel.pivot = Vector2.up;
+        opponentPanel.anchoredPosition = new Vector2(opponentBounds.xMin,
+            opponentBounds.yMax - canvasSize.y);
+        opponentPanel.sizeDelta = new Vector2(opponentBounds.width, opponentPanel.sizeDelta.y);
+
         LayoutGroupLabel("CoreGroup", statusWidth, -3f);
         LayoutStatusRow(new[] { "Fire", "Bomb", "Move", "Kick" },
             CoreCellCount, statusWidth, -23f, 52f);
@@ -364,6 +423,17 @@ public sealed class GameStatusHudController : MonoBehaviour
         lastWidth = Screen.width;
         lastHeight = Screen.height;
         nextLayoutTime = Time.unscaledTime + LayoutInterval;
+    }
+
+    public static Rect CalculateOpponentPanelBounds(Vector2 canvasSize, Vector4 safe)
+    {
+        const float margin = 12f;
+        float centerWidth = Mathf.Min(360f,
+            ResponsiveGameUiController.CalculateTopCenterHudWidth(canvasSize, safe));
+        float leftLane = (canvasSize.x - safe.x - safe.y - centerWidth) * 0.5f;
+        float width = Mathf.Clamp(leftLane - 2f * margin, 0f, OpponentPanelMaximumWidth);
+        float top = canvasSize.y - safe.z - StagePanelTopMargin;
+        return new Rect(safe.x + margin, top - OpponentPanelHeight, width, OpponentPanelHeight);
     }
 
     private void LayoutGroupLabel(string name, float width, float top)
@@ -534,22 +604,28 @@ public sealed class GameStatusHudController : MonoBehaviour
 
     private void FindLocalPlayer()
     {
-        foreach (Player_Base player in FindObjectsOfType<Player_Base>())
+        localPlayer = null;
+        foreach (Player_Base player in players)
         {
-            OnPlayerAdded(player);
-            if (localPlayer != null) return;
+            if (!IsLocalPlayer(player)) continue;
+            localPlayer = player;
+            localTeam = Library_Base.ExtractNumberFromString(player.name);
+            return;
         }
     }
 
     private void OnPlayerAdded(Player_Base player)
     {
+        players.Add(player);
         if (localPlayer != null || !IsLocalPlayer(player)) return;
         localPlayer = player;
+        localTeam = Library_Base.ExtractNumberFromString(player.name);
         RefreshItemStatus();
     }
 
     private void OnPlayerRemoved(Player_Base player)
     {
+        players.Remove(player);
         if (localPlayer != player) return;
         localPlayer = null;
         RefreshItemStatus();
@@ -558,6 +634,64 @@ public sealed class GameStatusHudController : MonoBehaviour
     internal static bool IsLocalPlayer(Player_Base player)
     {
         return player != null && player.IsLocallyControlled;
+    }
+
+    private void RefreshOpponentStatus()
+    {
+        if (statusPanel.gameObject.activeSelf && localTeam <= 0)
+        {
+            PlayerNameManager nameManager = FindObjectOfType<PlayerNameManager>();
+            string playerName = nameManager != null ? nameManager.GetPlayerName() : null;
+            if (!string.IsNullOrEmpty(playerName))
+                localTeam = Library_Base.ExtractNumberFromString(playerName);
+        }
+
+        bool show = statusPanel.gameObject.activeSelf && localTeam > 0 && localTeam <= TeamCount;
+        opponentPanel.gameObject.SetActive(show);
+        if (!show) return;
+
+        System.Array.Clear(opponentCounts, 0, opponentCounts.Length);
+        int total = 0;
+        foreach (Player_Base player in players)
+        {
+            if (player == null || !player.isActiveAndEnabled) continue;
+            int team = Library_Base.ExtractNumberFromString(player.name);
+            if (team <= 0 || team > TeamCount || team == localTeam) continue;
+            if (player.TryGetComponent(out PowerGageIF power) &&
+                power.IsPowerGageReady() && power.GetCurrentPower() <= 0f) continue;
+
+            opponentCounts[team]++;
+            total++;
+        }
+
+        int activeTeams = 0;
+        bool changed = false;
+        for (int team = 1; team <= TeamCount; team++)
+        {
+            if (opponentCounts[team] > 0) activeTeams++;
+            changed |= displayedOpponentCounts[team] != opponentCounts[team];
+        }
+        if (!changed) return;
+
+        opponentTotal.text = $"ENEMIES {total}";
+        opponentPanel.sizeDelta = new Vector2(opponentPanel.sizeDelta.x,
+            activeTeams > 0 ? OpponentPanelHeight : OpponentHeadingHeight);
+        int column = 0;
+        for (int team = 1; team <= TeamCount; team++)
+        {
+            int count = opponentCounts[team];
+            displayedOpponentCounts[team] = count;
+            Text label = opponentLabels[team];
+            label.gameObject.SetActive(count > 0);
+            if (count == 0) continue;
+
+            label.text = $"{opponentTeamLabels[team]}\n{count}";
+            RectTransform rect = label.rectTransform;
+            rect.anchorMin = new Vector2((float)column / activeTeams, 0f);
+            rect.anchorMax = new Vector2((float)++column / activeTeams, 1f);
+            rect.offsetMin = new Vector2(2f, 4f);
+            rect.offsetMax = new Vector2(-2f, -OpponentHeadingHeight);
+        }
     }
 
     private static RectTransform CreatePanel(string name, Transform parent, Color color)

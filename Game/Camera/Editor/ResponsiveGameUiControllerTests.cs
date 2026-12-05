@@ -375,6 +375,32 @@ public class ResponsiveGameUiControllerTests
         Assert.That(waitingRoom.center.x, Is.EqualTo(safeArea.center.x).Within(0.01f));
     }
 
+    [TestCase(320, 480, 0, 0, 0, 0)]
+    [TestCase(390, 844, 0, 0, 34, 34)]
+    [TestCase(844, 390, 44, 44, 0, 21)]
+    [TestCase(480, 320, 25, 0, 0, 0)]
+    [TestCase(1440, 900, 0, 0, 0, 0)]
+    public void OpponentListStaysInTheSafeLeftLane(
+        int width, int height, int left, int right, int top, int bottom)
+    {
+        var screenSize = new Vector2(width, height);
+        float scale = Mathf.Sqrt(width * height / (1280f * 720f));
+        Vector2 canvasSize = screenSize / scale;
+        Vector4 safe = ResponsiveGameUiController.CalculateSafeInsets(canvasSize, screenSize,
+            Rect.MinMaxRect(left, bottom, width - right, height - top));
+        Rect panel = GameStatusHudController.CalculateOpponentPanelBounds(canvasSize, safe);
+        float centerWidth = Mathf.Min(360f,
+            ResponsiveGameUiController.CalculateTopCenterHudWidth(canvasSize, safe));
+        float headerLeft = (canvasSize.x + safe.x - safe.y - centerWidth) * 0.5f;
+        float bottomControlTop = safe.w + 34f + ResponsiveGameUiController.MovementJoystickSize.y;
+
+        Assert.That(panel.xMin, Is.GreaterThan(safe.x));
+        Assert.That(panel.xMax, Is.LessThan(headerLeft));
+        Assert.That(panel.yMax, Is.LessThan(canvasSize.y - safe.z));
+        Assert.That(panel.yMin, Is.GreaterThan(bottomControlTop));
+        Assert.That(panel.width * scale, Is.GreaterThanOrEqualTo(88f));
+    }
+
     [Test]
     public void PortraitAndLandscapeSafeAreasKeepBottomControlsVisible()
     {
