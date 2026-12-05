@@ -8,13 +8,12 @@ public class SoundManager : MonoBehaviour
     public const float MasterOutputVolume = 0.9f;
     public const float DropBombVolumeScale = 0.95f;
     public const float BlockPlaceVolumeScale = 0.74f;
-    public const float GetItemVolumeScale = 0.9f;
+    public const float GetItemVolumeScale = 0.55f;
     public const float ExplosionVolumeScale = 1f;
     public const float ExplosionImpactVolumeScale = 0.94f;
-    public const float AudioReadyVolumeScale = 1f;
     public const float DropBombCooldownSeconds = 0.06f;
     public const float BlockPlaceCooldownSeconds = 0.055f;
-    public const float GetItemCooldownSeconds = 0.08f;
+    public const float GetItemCooldownSeconds = 0.14f;
     public const float ExplosionCooldownSeconds = 0.10f;
 
     private const string DropBombResourcePath = "Audio/bomb_place_soft";
@@ -29,8 +28,6 @@ public class SoundManager : MonoBehaviour
     private AudioSource audioSource;
     private AudioSource explosionSource;
     private AudioSource impactSource;
-    private AudioClip audioReadyClip;
-    private bool audioReadyFeedbackPlayed;
     private float nextDropBombTime;
     private float nextBlockPlaceTime;
     private float nextGetItemTime;
@@ -61,11 +58,10 @@ public class SoundManager : MonoBehaviour
     public int AudioUnlockCount { get; private set; }
     public int BrowserAudioGestureCount { get; private set; }
     public bool WebAudioContextRunning { get; private set; }
-    public bool AudioReadyFeedbackPlayed => audioReadyFeedbackPlayed;
     public bool IsAudioReady => audioSource != null &&
         explosionSource != null && impactSource != null &&
         sDropBomb != null && sGetItem != null && sExploison != null &&
-        ExplosionImpactClip != null && BlockPlaceClip != null && audioReadyClip != null;
+        ExplosionImpactClip != null && BlockPlaceClip != null;
 
     private void Awake()
     {
@@ -83,10 +79,6 @@ public class SoundManager : MonoBehaviour
             impactSource = CreateLayerSource("ExplosionImpactAudio");
             ExplosionImpactClip = CreateExplosionImpactClip();
             BlockPlaceClip = CreateBlockPlaceClip();
-            // Imported clips are decoded by Unity's WebGL audio backend. Prefer one for
-            // the unlock chime because runtime-created clips are not reliable in every
-            // browser/Unity 2021 combination.
-            audioReadyClip = sGetItem != null ? sGetItem : CreateAudioReadyClip();
             ApplySoundEnabled(PlayerPrefs.GetInt(SoundEnabledPreference, 1) != 0);
 #if UNITY_WEBGL && !UNITY_EDITOR
             // Publish Unity 2021's internal AudioContext while the game boots so
@@ -229,7 +221,7 @@ public class SoundManager : MonoBehaviour
 
     public bool UnlockAudioFromUserGesture()
     {
-        if (!IsSoundEnabled || audioSource == null || audioReadyClip == null) return false;
+        if (!IsSoundEnabled || audioSource == null) return false;
         AudioListener.pause = false;
         AudioListener.volume = 1f;
         audioSource.enabled = true;
@@ -241,13 +233,6 @@ public class SoundManager : MonoBehaviour
             AudioUnlocked = true;
             AudioUnlockCount++;
         }
-#if UNITY_WEBGL && !UNITY_EDITOR
-        // On mobile WebGL, wait until the page confirms that the browser promise
-        // from AudioContext.resume() has completed. Playing earlier is silently lost.
-        if (WebAudioContextRunning) PlayAudioReadyFeedback();
-#else
-        PlayAudioReadyFeedback();
-#endif
         return true;
     }
 
@@ -262,7 +247,6 @@ public class SoundManager : MonoBehaviour
         WebAudioContextRunning = true;
 #endif
         if (!AudioUnlocked) UnlockAudioFromUserGesture();
-        if (WebAudioContextRunning) PlayAudioReadyFeedback();
         Debug.Log("[BombermanAudio] Browser gesture received; running=" +
             WebAudioContextRunning + ", unlocked=" + AudioUnlocked);
     }
@@ -280,29 +264,12 @@ public class SoundManager : MonoBehaviour
         UnlockAudioFromBrowserGesture();
     }
 
-    // Called by the generated page after AudioContext.resume() resolves. Keeping
-    // this separate from the initial pointer notification prevents the first
-    // audible clip from being discarded on Safari/iOS.
+    // The generated page calls this when AudioContext.resume() has completed.
     public void ConfirmBrowserAudioRunning()
     {
         WebAudioContextRunning = true;
         if (!AudioUnlocked) UnlockAudioFromUserGesture();
-        PlayAudioReadyFeedback();
-        Debug.Log("[BombermanAudio] Browser confirmed AudioContext=running; feedback=" +
-            audioReadyFeedbackPlayed);
-    }
-
-    private void PlayAudioReadyFeedback()
-    {
-        if (audioReadyFeedbackPlayed || !IsSoundEnabled || audioSource == null ||
-            audioReadyClip == null) return;
-#if UNITY_WEBGL && !UNITY_EDITOR
-        // The page confirms once more after decoding the WAV buffers.
-        if (BombermanPlayWebEffect(2, AudioReadyVolumeScale) == 0) return;
-#else
-        audioSource.PlayOneShot(audioReadyClip, AudioReadyVolumeScale);
-#endif
-        audioReadyFeedbackPlayed = true;
+        Debug.Log("[BombermanAudio] Browser confirmed AudioContext=running");
     }
 
     private void OnApplicationFocus(bool hasFocus)
@@ -310,27 +277,6 @@ public class SoundManager : MonoBehaviour
         if (!hasFocus || !IsSoundEnabled) return;
         AudioListener.pause = false;
         AudioListener.volume = 1f;
-    }
-
-    private static AudioClip CreateAudioReadyClip()
-    {
-        const int sampleRate = 44100;
-        const float duration = 0.14f;
-        int sampleCount = Mathf.RoundToInt(sampleRate * duration);
-        float[] samples = new float[sampleCount];
-        for (int i = 0; i < sampleCount; i++)
-        {
-            float time = i / (float)sampleRate;
-            float frequency = time < 0.07f ? 660f : 880f;
-            float attack = Mathf.Clamp01(time / 0.008f);
-            float release = Mathf.Clamp01((duration - time) / 0.045f);
-            samples[i] = Mathf.Sin(2f * Mathf.PI * frequency * time) *
-                attack * release * 0.32f;
-        }
-        AudioClip clip = AudioClip.Create("audio_ready", sampleCount, 1,
-            sampleRate, false);
-        clip.SetData(samples, 0);
-        return clip;
     }
 
     private static AudioClip CreateExplosionImpactClip()

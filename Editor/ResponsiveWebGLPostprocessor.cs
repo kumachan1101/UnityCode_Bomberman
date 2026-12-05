@@ -8,8 +8,8 @@ using UnityEngine;
 public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
-    public const string PublicReleaseDate = "2026-12-04";
-    public const string PublicVersion = "1.10.8";
+    public const string PublicReleaseDate = "2026-12-05";
+    public const string PublicVersion = "1.11.3";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
@@ -72,7 +72,7 @@ public static class ResponsiveWebGLPostprocessor
       var bombermanWebEffectFiles = {
         0: 'Audio/bomb_place_soft.wav',
         1: 'Audio/bomb_place_soft.wav',
-        2: 'Audio/item_collect_soft.wav',
+        2: 'Audio/item_collect_soft.wav?v=2',
         3: 'Audio/explosion_soft.wav'
       };
       var bombermanWebEffectBuffers = {};
@@ -157,7 +157,7 @@ public static class ResponsiveWebGLPostprocessor
           source.playbackRate.value = effectId === 1 ? 0.72 :
             effectId === 3 ? 0.94 : 1;
           var boost = effectId === 3 ? 1.85 : effectId === 0 ? 1.55 :
-            effectId === 2 ? 1.4 : 1.25;
+            effectId === 2 ? 1 : 1.25;
           gain.gain.value = Math.max(0, Math.min(2.2, (volumeScale || 1) * boost));
           compressor.threshold.value = -18;
           compressor.knee.value = 12;
@@ -307,16 +307,16 @@ public static class ResponsiveWebGLPostprocessor
         RequireContains(html, oldCondition, "mobile device condition");
         html = html.Replace(oldCondition, helpers);
 
-        const string dynamicViewport = @"
+        string dynamicViewport = @"
         var meta = document.createElement('meta');
         meta.name = 'viewport';
         meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
-        document.getElementsByTagName('head')[0].appendChild(meta);";
+        document.getElementsByTagName('head')[0].appendChild(meta);".Replace("\r\n", "\n");
         RequireContains(html, dynamicViewport, "generated mobile viewport block");
         html = html.Replace(dynamicViewport, string.Empty);
 
-        const string oneTimeSize = @"        canvas.style.width = window.innerWidth + 'px';
-        canvas.style.height = window.innerHeight + 'px';";
+        string oneTimeSize = @"        canvas.style.width = window.innerWidth + 'px';
+        canvas.style.height = window.innerHeight + 'px';".Replace("\r\n", "\n");
         const string responsiveSize = @"        resizeMobileCanvas();
         window.addEventListener('resize', scheduleMobileCanvasResize, { passive: true });
         window.addEventListener('orientationchange', scheduleMobileCanvasResize, { passive: true });

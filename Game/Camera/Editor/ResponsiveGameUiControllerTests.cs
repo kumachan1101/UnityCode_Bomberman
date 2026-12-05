@@ -467,7 +467,8 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("bombermanPlayWebEffect"));
         Assert.That(result, Does.Contain("Browser WAV effects loaded"));
         Assert.That(result, Does.Contain("Audio/bomb_place_soft.wav"));
-        Assert.That(result, Does.Contain("Audio/item_collect_soft.wav"));
+        Assert.That(result, Does.Contain("Audio/item_collect_soft.wav?v=2"));
+        Assert.That(result, Does.Contain("effectId === 2 ? 1 : 1.25"));
         Assert.That(result, Does.Contain("Audio/explosion_soft.wav"));
         Assert.That(result, Does.Contain("ConfirmBrowserAudioRunning"));
         Assert.That(result, Does.Contain("pointerdown"));

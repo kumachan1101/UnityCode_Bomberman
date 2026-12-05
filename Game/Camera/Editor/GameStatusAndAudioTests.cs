@@ -808,26 +808,29 @@ public sealed class GameStatusAndAudioTests
         Assert.That(source.volume, Is.EqualTo(SoundManager.MasterOutputVolume).Within(0.001f));
         Assert.That(SoundManager.DropBombVolumeScale, Is.InRange(0.9f, 1f));
         Assert.That(SoundManager.BlockPlaceVolumeScale, Is.InRange(0.7f, 0.85f));
-        Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.85f, 1f));
+        Assert.That(SoundManager.GetItemVolumeScale, Is.InRange(0.45f, 0.6f));
         Assert.That(SoundManager.ExplosionVolumeScale, Is.InRange(0.85f, 1f));
-        Assert.That(SoundManager.AudioReadyVolumeScale, Is.EqualTo(1f));
         Assert.That(SoundManager.ExplosionImpactVolumeScale, Is.InRange(0.85f, 1f));
+        Assert.That(source.isPlaying, Is.False, "Opening the game should be silent.");
+        int beforeUnlock = sound.PlayedEffectCount;
         sound.UnlockAudioFromBrowserGesture();
         Assert.That(sound.AudioUnlocked, Is.True);
         Assert.That(sound.AudioUnlockCount, Is.EqualTo(1));
         Assert.That(sound.BrowserAudioGestureCount, Is.EqualTo(1));
         Assert.That(sound.WebAudioContextRunning, Is.True);
-        Assert.That(sound.AudioReadyFeedbackPlayed, Is.True);
         sound.ConfirmBrowserAudioRunning();
+        yield return null;
         Assert.That(sound.AudioUnlockCount, Is.EqualTo(1),
-            "The async browser confirmation must not unlock or chime twice.");
-        Assert.That(sound.AudioReadyFeedbackPlayed, Is.True);
+            "The async browser confirmation must not unlock a second time.");
+        Assert.That(source.isPlaying, Is.False, "Unlocking audio must not play the pickup sound.");
+        Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeUnlock));
         Assert.That(sound.ExplosionLayerCount, Is.EqualTo(2));
         Assert.That(soundObject.GetComponentsInChildren<AudioSource>(true).Length,
             Is.GreaterThanOrEqualTo(3));
         AssertComfortableClip(sound.sDropBomb, "bomb_place_soft", 0.12f, 0.22f);
         AssertComfortableClip(sound.BlockPlaceClip, "block_place_wood", 0.16f, 0.21f);
-        AssertComfortableClip(sound.sGetItem, "item_collect_soft", 0.25f, 0.40f);
+        AssertComfortableClip(sound.sGetItem, "item_collect_soft", 0.08f, 0.12f);
+        Assert.That(SoundManager.GetItemCooldownSeconds, Is.GreaterThanOrEqualTo(sound.sGetItem.length));
         AssertComfortableClip(sound.sExploison, "explosion_soft", 0.45f, 0.65f);
         AssertComfortableClip(sound.ExplosionImpactClip, "explosion_impact_layer", 0.6f, 0.75f);
 
@@ -869,7 +872,7 @@ public sealed class GameStatusAndAudioTests
         int beforeItem = sound.PlayedEffectCount;
         Assert.That(sound.PlaySoundEffect("GETITEM"), Is.True);
         Assert.That(sound.PlaySoundEffect("GETITEM"), Is.False,
-            "Rapid item chimes should not stack into a piercing peak.");
+            "Rapid item pickup sounds should not overlap.");
         Assert.That(sound.PlayedEffectCount, Is.EqualTo(beforeItem + 1));
         Assert.That(sound.PlaySoundEffect("EXPLOISON"), Is.True);
         Assert.That(sound.LastExplosionPitch, Is.InRange(0.93f, 1.07f));
