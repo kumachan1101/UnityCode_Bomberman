@@ -49,7 +49,7 @@ abstract public class InstanceManager_Base : MonoBehaviour
 			Explosion_Base cExplosion = explosion.GetComponent<Explosion_Base>();
 			cExplosion.SetPosition(position);
 
-			explosion.GetComponent<Explosion_Base>().ReqActive();
+			cExplosion.ReqActive(cExplosionManager);
 		}
 		else
 		{
@@ -57,7 +57,6 @@ abstract public class InstanceManager_Base : MonoBehaviour
 		}
     }
     
-    public virtual void SetPothonView(int viewid){}
 
     public void DestroyInstancePool_Base()
     {

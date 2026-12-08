@@ -5,39 +5,27 @@ public class Explosion_Base : MonoBehaviour
     protected ExplosionManager cExplosionManager;
     protected BlockCreateManager cField;
     protected bool bField = false;
-    private SoundManager soundManager;
-
-    void update(){
-        if (Library_Base.IsPositionOutOfBounds(transform.position)){
-            DestroySync(this.gameObject);
-        }
-
+    public void ReqActive()
+    {
+        if (cExplosionManager == null)
+            cExplosionManager = GameObject.Find("ExplosionManager").GetComponent<ExplosionManager>();
+        ReqActive(cExplosionManager);
     }
 
-    private bool Setup(){
-		GameObject soundObject = GameObject.Find("SoundManager");
-        soundManager = soundObject == null ? null : soundObject.GetComponent<SoundManager>();
-		cExplosionManager = GameObject.Find("ExplosionManager").GetComponent<ExplosionManager>();
-        cField = GameObject.Find("Field").GetComponent<BlockCreateManager>();
-        if (soundManager != null) soundManager.PlaySoundEffect("EXPLOISON");
-        ModernVisualStyle.ApplyExplosion(gameObject);
-        ExplosionImpactFeedback feedback = GetComponent<ExplosionImpactFeedback>();
-        if (feedback == null) feedback = gameObject.AddComponent<ExplosionImpactFeedback>();
-        feedback.Play(transform.position);
-        if (Library_Base.IsPositionOutOfBounds(transform.position)){
-            DestroySync(this.gameObject);
-            return false;
-        }
-        return true;
-    }
-
-	public void ReqActive(){
+    internal void ReqActive(ExplosionManager manager)
+    {
         ReqCancel();
-        if(false == Setup()){
+        cExplosionManager = manager;
+        if (Library_Base.IsPositionOutOfBounds(transform.position))
+        {
+            DestroySync(gameObject);
             return;
         }
-		Invoke(nameof(hide), 1f);
-	}
+
+        cField = manager.Field;
+        manager.PlayExplosionEffects(gameObject);
+        Invoke(nameof(hide), 1f);
+    }
 
     public void ReqCancel () {
         CancelInvoke(nameof(hide));
@@ -71,11 +59,6 @@ public class Explosion_Base : MonoBehaviour
 	protected bool IsSync(){
 		return true;
 	}
-
-    // Update is called once per frame
-    void Update()
-    {
-    }
 
     public int GetDamage(){
         return 1;

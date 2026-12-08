@@ -457,6 +457,8 @@ public class ResponsiveGameUiControllerTests
         Assert.That(result, Does.Contain("viewport-fit=cover"));
         Assert.That(result, Does.Contain("orientationchange"));
         Assert.That(result, Does.Contain("window.visualViewport"));
+        Assert.That(result, Does.Contain(
+            "config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)"));
         Assert.That(result, Does.Contain("resumeBombermanWebAudio"));
         Assert.That(result, Does.Contain("window.bombermanUnityAudioContext"));
         Assert.That(result, Does.Contain("bombermanEffectAudioContext"));

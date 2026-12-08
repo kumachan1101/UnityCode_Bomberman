@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 
 public class Library_Base : MonoBehaviour{
 
+    private static Collider[] cellColliders = new Collider[24];
+
     private static Library_Base instance; // GameManagerのシングルトンインスタンス
     public static Library_Base Instance
     {
@@ -263,22 +265,28 @@ public class Library_Base : MonoBehaviour{
     /// <returns>指定した座標と名称が一致するGameObject。見つからない場合はnullを返します。</returns>
     public static GameObject GetGameObjectAtExactPositionWithName(Vector3 position, string name, float radius = 0.25f)
     {
-        // 座標付近のGameObjectを取得
-        List<GameObject> gameObjects = GetGameObjectsAtPosition(position, radius);
-
-        // 座標と名称が一致するGameObjectを検索して返却
-        foreach (GameObject obj in gameObjects)
+        int count = GetCellColliders(position, radius, QueryTriggerInteraction.UseGlobal, out Collider[] colliders);
+        for (int i = 0; i < count; i++)
         {
-            if (obj.transform.position == position && obj.name.Contains(name))
-            {
-                return obj;
-            }
+            GameObject candidate = colliders[i].gameObject;
+            if (candidate.transform.position == position && candidate.name.Contains(name))
+                return candidate;
         }
-
-        // 一致するGameObjectが見つからなかった場合はnullを返す
         return null;
     }
 
+    internal static int GetCellColliders(Vector3 position, float radius,
+        QueryTriggerInteraction triggers, out Collider[] colliders)
+    {
+        int count = Physics.OverlapSphereNonAlloc(position, radius, cellColliders, ~0, triggers);
+        while (count == cellColliders.Length)
+        {
+            System.Array.Resize(ref cellColliders, cellColliders.Length * 2);
+            count = Physics.OverlapSphereNonAlloc(position, radius, cellColliders, ~0, triggers);
+        }
+        colliders = cellColliders;
+        return count;
+    }
 
     static public Vector3 GetPos(Vector3 position)
     {

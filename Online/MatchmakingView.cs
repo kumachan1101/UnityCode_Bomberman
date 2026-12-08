@@ -100,7 +100,7 @@ public class RoomListUI : MonoBehaviourPunCallbacks
     }
 
     protected virtual string GetRoomName() => "Normal";
-    protected virtual int RoomVersion => 2;
+    protected virtual int RoomVersion => 3;
 
     private void OnRectTransformDimensionsChange()
     {

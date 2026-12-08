@@ -1112,7 +1112,6 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
     private void Update()
     {
-        KeepLegacyRendererHidden();
         Advance(Time.unscaledDeltaTime);
     }
 
@@ -1124,6 +1123,7 @@ public sealed class ModernExplosionBody : MonoBehaviour
     public void Stop()
     {
         IsPlaying = false;
+        enabled = false;
         if (fireRenderer != null) fireRenderer.enabled = false;
         if (hotRenderer != null) hotRenderer.enabled = false;
     }
@@ -1137,12 +1137,12 @@ public sealed class ModernExplosionBody : MonoBehaviour
         KeepLegacyRendererHidden();
         elapsed = 0f;
         IsPlaying = true;
+        enabled = true;
         fireRenderer.enabled = true;
         hotRenderer.enabled = true;
         fireShell.localScale = new Vector3(0.34f, 0.18f, 0.34f);
         hotCore.localScale = Vector3.one * 0.18f;
-        if (Application.isPlaying)
-            ModernBlastAfterglow.Spawn(transform.position, TeamColor);
+        Advance(0f);
     }
 
     public void Advance(float deltaTime)
@@ -1225,6 +1225,79 @@ public sealed class ModernExplosionBody : MonoBehaviour
     }
 }
 
+public sealed class ExplosionEffects
+{
+    public const int MaximumImpactEffects = 5;
+    public const int MaximumDetailedAfterglows = 12;
+    private const float ImpactSpacing = 2.5f;
+
+    private readonly Transform parent;
+    private readonly Dictionary<Vector3, ModernBlastAfterglow> activeAfterglows =
+        new Dictionary<Vector3, ModernBlastAfterglow>();
+    private readonly Stack<ModernBlastAfterglow> simpleAfterglows = new Stack<ModernBlastAfterglow>();
+    private readonly Stack<ModernBlastAfterglow> detailedAfterglows = new Stack<ModernBlastAfterglow>();
+    private readonly List<ExplosionImpactFeedback> impacts =
+        new List<ExplosionImpactFeedback>(MaximumImpactEffects);
+    private int activeDetailedAfterglows;
+
+    public ExplosionEffects(Transform parent)
+    {
+        this.parent = parent;
+    }
+
+    public void Play(Vector3 cell, Color teamColor)
+    {
+        if (!activeAfterglows.TryGetValue(cell, out ModernBlastAfterglow afterglow))
+        {
+            bool detailed = activeDetailedAfterglows < MaximumDetailedAfterglows;
+            Stack<ModernBlastAfterglow> available = detailed ? detailedAfterglows : simpleAfterglows;
+            afterglow = available.Count > 0 ? available.Pop() : ModernBlastAfterglow.Create(this, detailed);
+            afterglow.transform.SetParent(parent, true);
+            afterglow.gameObject.SetActive(true);
+            activeAfterglows.Add(cell, afterglow);
+            if (detailed) activeDetailedAfterglows++;
+        }
+        afterglow.Play(cell, teamColor);
+
+        ExplosionImpactFeedback freeImpact = null;
+        foreach (ExplosionImpactFeedback impact in impacts)
+        {
+            if (!impact.IsPlaying)
+            {
+                freeImpact = impact;
+                continue;
+            }
+            if ((impact.LastWorldPosition - cell).sqrMagnitude < ImpactSpacing * ImpactSpacing)
+                return;
+        }
+        if (freeImpact == null)
+        {
+            if (impacts.Count >= MaximumImpactEffects) return;
+            GameObject impactObject = new GameObject("ExplosionImpact");
+            impactObject.transform.SetParent(parent, false);
+            freeImpact = impactObject.AddComponent<ExplosionImpactFeedback>();
+            impacts.Add(freeImpact);
+        }
+        freeImpact.transform.position = cell;
+        freeImpact.Play(cell, teamColor);
+    }
+
+    internal void Recycle(ModernBlastAfterglow afterglow)
+    {
+        activeAfterglows.Remove(afterglow.Cell);
+        afterglow.gameObject.SetActive(false);
+        if (afterglow.HasDetail)
+        {
+            activeDetailedAfterglows--;
+            detailedAfterglows.Push(afterglow);
+        }
+        else
+        {
+            simpleAfterglows.Push(afterglow);
+        }
+    }
+}
+
 public sealed class ModernBlastAfterglow : MonoBehaviour
 {
     public const float LifetimeSeconds = 2.2f;
@@ -1240,17 +1313,44 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
     private MaterialPropertyBlock ringProperties;
     private MaterialPropertyBlock smokeProperties;
     private float elapsed;
+    private ExplosionEffects pool;
+
+    public Vector3 Cell { get; private set; }
+    public bool HasDetail => shellRenderer != null;
 
     public Color TeamColor { get; private set; }
     public bool IsVisible { get; private set; }
 
     public static ModernBlastAfterglow Spawn(Vector3 worldPosition, Color teamColor)
     {
-        GameObject afterglowObject = new GameObject("ModernBlastAfterglow");
-        afterglowObject.transform.position = worldPosition + Vector3.up * 0.04f;
-        ModernBlastAfterglow afterglow = afterglowObject.AddComponent<ModernBlastAfterglow>();
-        afterglow.Initialize(teamColor);
+        ModernBlastAfterglow afterglow = Create(null, true);
+        afterglow.Play(worldPosition, teamColor);
         return afterglow;
+    }
+
+    internal static ModernBlastAfterglow Create(ExplosionEffects pool, bool detailed)
+    {
+        GameObject afterglowObject = new GameObject("ModernBlastAfterglow");
+        ModernBlastAfterglow afterglow = afterglowObject.AddComponent<ModernBlastAfterglow>();
+        afterglow.pool = pool;
+        afterglow.Initialize(detailed);
+        return afterglow;
+    }
+
+    internal void Play(Vector3 worldPosition, Color teamColor)
+    {
+        Cell = worldPosition;
+        TeamColor = teamColor;
+        transform.position = worldPosition + Vector3.up * 0.04f;
+        elapsed = 0f;
+        IsVisible = true;
+        ringRenderer.enabled = true;
+        if (HasDetail)
+        {
+            shellRenderer.enabled = true;
+            smokeRenderer.enabled = true;
+        }
+        Advance(0f);
     }
 
     public void Advance(float deltaTime)
@@ -1262,37 +1362,45 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         float fadeStart = StrongHoldSeconds / LifetimeSeconds;
         float fade = 1f - Mathf.SmoothStep(fadeStart, 1f, normalized);
 
-        colorShell.localScale = new Vector3(
-            Mathf.Lerp(0.38f, 1.02f, expansion),
-            Mathf.Lerp(0.22f, 0.46f, expansion),
-            Mathf.Lerp(0.38f, 1.02f, expansion));
         colorRing.localScale = new Vector3(
             Mathf.Lerp(0.42f, 1.24f, expansion),
             0.024f,
             Mathf.Lerp(0.42f, 1.24f, expansion));
-        smokePlume.localPosition = Vector3.up * Mathf.Lerp(0.18f, 0.58f, expansion);
-        smokePlume.localScale = Vector3.one * Mathf.Lerp(0.24f, 0.86f, expansion);
-
-        Color shellColor = TeamColor;
-        shellColor.a = fade * 0.38f;
         Color ringColor = Color.Lerp(TeamColor, Color.white, 0.08f);
         ringColor.a = fade * 0.64f;
-        Color smokeColor = Color.Lerp(new Color(0.12f, 0.12f, 0.12f, 1f),
-            TeamColor, 0.18f);
-        smokeColor.a = fade * 0.34f;
-        VisualMaterialFactory.SetParticleColor(shellProperties, shellColor);
         VisualMaterialFactory.SetParticleColor(ringProperties, ringColor);
-        VisualMaterialFactory.SetParticleColor(smokeProperties, smokeColor);
-        shellRenderer.SetPropertyBlock(shellProperties);
         ringRenderer.SetPropertyBlock(ringProperties);
-        smokeRenderer.SetPropertyBlock(smokeProperties);
+
+        if (HasDetail)
+        {
+            colorShell.localScale = new Vector3(
+                Mathf.Lerp(0.38f, 1.02f, expansion),
+                Mathf.Lerp(0.22f, 0.46f, expansion),
+                Mathf.Lerp(0.38f, 1.02f, expansion));
+            smokePlume.localPosition = Vector3.up * Mathf.Lerp(0.18f, 0.58f, expansion);
+            smokePlume.localScale = Vector3.one * Mathf.Lerp(0.24f, 0.86f, expansion);
+
+            Color shellColor = TeamColor;
+            shellColor.a = fade * 0.38f;
+            Color smokeColor = Color.Lerp(new Color(0.12f, 0.12f, 0.12f, 1f),
+                TeamColor, 0.18f);
+            smokeColor.a = fade * 0.34f;
+            VisualMaterialFactory.SetParticleColor(shellProperties, shellColor);
+            VisualMaterialFactory.SetParticleColor(smokeProperties, smokeColor);
+            shellRenderer.SetPropertyBlock(shellProperties);
+            smokeRenderer.SetPropertyBlock(smokeProperties);
+        }
 
         if (normalized < 1f) return;
         IsVisible = false;
-        shellRenderer.enabled = false;
         ringRenderer.enabled = false;
-        smokeRenderer.enabled = false;
-        if (Application.isPlaying) Destroy(gameObject);
+        if (HasDetail)
+        {
+            shellRenderer.enabled = false;
+            smokeRenderer.enabled = false;
+        }
+        if (pool != null) pool.Recycle(this);
+        else if (Application.isPlaying) Destroy(gameObject);
     }
 
     private void Update()
@@ -1300,42 +1408,31 @@ public sealed class ModernBlastAfterglow : MonoBehaviour
         Advance(Time.unscaledDeltaTime);
     }
 
-    private void Initialize(Color teamColor)
+    private void Initialize(bool detailed)
     {
-        TeamColor = teamColor;
-        shellProperties = new MaterialPropertyBlock();
         ringProperties = new MaterialPropertyBlock();
+        ringRenderer = CreateLayer("ColorRing", PrimitiveType.Cylinder, 0.025f);
+        colorRing = ringRenderer.transform;
+
+        if (!detailed) return;
+        shellProperties = new MaterialPropertyBlock();
         smokeProperties = new MaterialPropertyBlock();
+        shellRenderer = CreateLayer("ColorShell", PrimitiveType.Sphere, 0.16f);
+        colorShell = shellRenderer.transform;
+        smokeRenderer = CreateLayer("SmokePlume", PrimitiveType.Sphere, 0.18f);
+        smokePlume = smokeRenderer.transform;
+    }
 
-        GameObject shellObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        shellObject.name = "ColorShell";
-        shellObject.transform.SetParent(transform, false);
-        shellObject.transform.localPosition = Vector3.up * 0.16f;
-        DisableCollider(shellObject);
-        colorShell = shellObject.transform;
-        shellRenderer = shellObject.GetComponent<MeshRenderer>();
-        ConfigureRenderer(shellRenderer);
-
-        GameObject ringObject = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        ringObject.name = "ColorRing";
-        ringObject.transform.SetParent(transform, false);
-        ringObject.transform.localPosition = Vector3.up * 0.025f;
-        DisableCollider(ringObject);
-        colorRing = ringObject.transform;
-        ringRenderer = ringObject.GetComponent<MeshRenderer>();
-        ConfigureRenderer(ringRenderer);
-
-        GameObject smokeObject = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        smokeObject.name = "SmokePlume";
-        smokeObject.transform.SetParent(transform, false);
-        smokeObject.transform.localPosition = Vector3.up * 0.18f;
-        DisableCollider(smokeObject);
-        smokePlume = smokeObject.transform;
-        smokeRenderer = smokeObject.GetComponent<MeshRenderer>();
-        ConfigureRenderer(smokeRenderer);
-
-        IsVisible = true;
-        Advance(0f);
+    private MeshRenderer CreateLayer(string layerName, PrimitiveType type, float height)
+    {
+        GameObject layer = GameObject.CreatePrimitive(type);
+        layer.name = layerName;
+        layer.transform.SetParent(transform, false);
+        layer.transform.localPosition = Vector3.up * height;
+        DisableCollider(layer);
+        MeshRenderer renderer = layer.GetComponent<MeshRenderer>();
+        ConfigureRenderer(renderer);
+        return renderer;
     }
 
     private static void ConfigureRenderer(MeshRenderer target)
@@ -1361,26 +1458,9 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
 
     private Renderer sourceRenderer;
     private MeshRenderer inlayRenderer;
-    private MaterialPropertyBlock propertyBlock;
-    private Color baseColor;
-    private Color displayColor;
-    private float phase;
     private bool initialized;
 
     public bool IsVisible => inlayRenderer != null && inlayRenderer.enabled;
-
-    private void Update()
-    {
-        if (!IsVisible) return;
-        KeepSourceRendererHidden();
-        float pulse = 0.9f + Mathf.Sin(Time.unscaledTime * 2.4f + phase) * 0.1f;
-        Color color = baseColor;
-        color = displayColor;
-        color.a = ReadableAlpha * pulse;
-        propertyBlock.SetColor("_Color", color);
-        propertyBlock.SetColor("_EmissionColor", displayColor * Mathf.Lerp(0.16f, 0.22f, pulse));
-        inlayRenderer.SetPropertyBlock(propertyBlock);
-    }
 
     private void OnDisable()
     {
@@ -1393,10 +1473,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
         KeepSourceRendererHidden();
         Material sourceMaterial = sourceRenderer.sharedMaterial;
         inlayRenderer.sharedMaterial = GetInlayMaterial(sourceMaterial);
-        baseColor = GetSourceColor(sourceMaterial);
-        displayColor = Color.Lerp(baseColor, Color.white, 0.06f);
         inlayRenderer.enabled = true;
-        Update();
     }
 
     public void Hide()
@@ -1408,8 +1485,6 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
     {
         if (initialized) return;
         initialized = true;
-        propertyBlock = new MaterialPropertyBlock();
-        phase = Mathf.Abs(Mathf.Sin(transform.position.x * 4.7f + transform.position.z * 7.9f)) * 6f;
 
         sourceRenderer = GetComponent<Renderer>();
         GameObject inlayObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -1435,7 +1510,7 @@ public sealed class ModernGroundInlayVisual : MonoBehaviour
 
     private static Material GetInlayMaterial(Material source)
     {
-        Color color = GetSourceColor(source);
+        Color color = Color.Lerp(GetSourceColor(source), Color.white, 0.06f);
         string sourceName = source == null ? "Fallback" : source.name.Replace(" (Instance)", "");
         string key = sourceName + color.ToString();
         Material cached;

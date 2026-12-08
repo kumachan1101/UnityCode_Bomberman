@@ -43,6 +43,55 @@ public class ImpactEffectsTests
         yield return null;
     }
 
+    [Test]
+    public void LargeBlastKeepsEveryCellVisibleAndReusesItsLimitedImpactEffects()
+    {
+        const int cells = 240;
+        GameObject root = new GameObject("Blast effects");
+        try
+        {
+            var effects = new ExplosionEffects(root.transform);
+            for (int i = 0; i < cells; i++)
+                effects.Play(new Vector3(i % 20, 1f, i / 20), Color.blue);
+
+            var afterglows = root.GetComponentsInChildren<ModernBlastAfterglow>();
+            Assert.That(afterglows.Length, Is.EqualTo(cells));
+            int detailed = 0;
+            foreach (ModernBlastAfterglow afterglow in afterglows)
+            {
+                Assert.That(afterglow.IsVisible, Is.True);
+                Assert.That(afterglow.TeamColor, Is.EqualTo(Color.blue));
+                if (afterglow.HasDetail) detailed++;
+            }
+            Assert.That(detailed, Is.EqualTo(ExplosionEffects.MaximumDetailedAfterglows));
+            Assert.That(root.GetComponentsInChildren<ParticleSystem>().Length,
+                Is.EqualTo(ExplosionEffects.MaximumImpactEffects * 4));
+
+            for (int i = 0; i < cells; i++)
+                effects.Play(new Vector3(i % 20, 1f, i / 20), Color.green);
+            Assert.That(root.GetComponentsInChildren<ModernBlastAfterglow>().Length, Is.EqualTo(cells));
+
+            foreach (ModernBlastAfterglow afterglow in afterglows)
+            {
+                Assert.That(afterglow.TeamColor, Is.EqualTo(Color.green));
+                afterglow.Advance(ModernBlastAfterglow.LifetimeSeconds);
+                Assert.That(afterglow.gameObject.activeSelf, Is.False);
+            }
+            foreach (ExplosionImpactFeedback impact in root.GetComponentsInChildren<ExplosionImpactFeedback>())
+                impact.Advance(ExplosionImpactFeedback.EffectLifetimeSeconds);
+
+            for (int i = 0; i < cells; i++)
+                effects.Play(new Vector3(i % 20, 1f, i / 20), Color.red);
+            Assert.That(root.GetComponentsInChildren<ModernBlastAfterglow>(true), Is.EquivalentTo(afterglows));
+            Assert.That(root.GetComponentsInChildren<ParticleSystem>(true).Length,
+                Is.EqualTo(ExplosionEffects.MaximumImpactEffects * 4));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
+    }
+
     [UnityTest]
     public IEnumerator CameraReceivesAShortDistanceScaledExplosionImpulse()
     {

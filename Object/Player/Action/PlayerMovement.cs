@@ -63,8 +63,8 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        Quaternion targetRotation = Quaternion.LookRotation(requestedDirection);
-        transform.rotation = Quaternion.Euler(0, targetRotation.eulerAngles.y, 0);
+        Quaternion targetRotation = Quaternion.LookRotation(requestedDirection, Vector3.up);
+        if (transform.rotation != targetRotation) transform.rotation = targetRotation;
         playerAnimation.SetWalking(true);
     }
 
@@ -113,8 +113,9 @@ public class PlayerMovement : MonoBehaviour
         }
 
         wasLocallyControlled = true;
-        Vector3 position = ClampToPlayableArea(playerRigidbody.position);
-        if ((position - playerRigidbody.position).sqrMagnitude > BoundaryTolerance * BoundaryTolerance)
+        Vector3 currentPosition = playerRigidbody.position;
+        Vector3 position = ClampToPlayableArea(currentPosition);
+        if ((position - currentPosition).sqrMagnitude > BoundaryTolerance * BoundaryTolerance)
         {
             playerRigidbody.position = position;
         }
@@ -140,8 +141,9 @@ public class PlayerMovement : MonoBehaviour
         // 物理ステップ1回で外壁の外側へ到達しない速度に制限する。
         desiredVelocity.x = (predictedPosition.x - position.x) / fixedDeltaTime;
         desiredVelocity.z = (predictedPosition.z - position.z) / fixedDeltaTime;
-        desiredVelocity.y = playerRigidbody.velocity.y;
-        playerRigidbody.velocity = desiredVelocity;
+        Vector3 currentVelocity = playerRigidbody.velocity;
+        desiredVelocity.y = currentVelocity.y;
+        if (desiredVelocity != currentVelocity) playerRigidbody.velocity = desiredVelocity;
     }
 
     private void LateUpdate()
@@ -178,7 +180,7 @@ public class PlayerMovement : MonoBehaviour
     {
         if (moveSpeed < MaximumMoveSpeed)
         {
-            moveSpeed += 1f;
+            moveSpeed = Mathf.Min(moveSpeed + 1f, MaximumMoveSpeed);
         }
     }
 

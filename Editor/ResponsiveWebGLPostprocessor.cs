@@ -8,8 +8,8 @@ using UnityEngine;
 public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
-    public const string PublicReleaseDate = "2026-12-05";
-    public const string PublicVersion = "1.11.3";
+    public const string PublicReleaseDate = "2026-12-08";
+    public const string PublicVersion = "1.11.4";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
@@ -303,7 +303,13 @@ public static class ResponsiveWebGLPostprocessor
         window.setTimeout(resizeMobileCanvas, 250);
       }
 
-      if (isMobileDevice() || window.matchMedia('(max-width: 700px)').matches) {";
+      var mobileDevice = isMobileDevice();
+      if (mobileDevice) {
+        // Cap the WebGL framebuffer density while keeping the canvas full size.
+        config.devicePixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      }
+
+      if (mobileDevice || window.matchMedia('(max-width: 700px)').matches) {";
         RequireContains(html, oldCondition, "mobile device condition");
         html = html.Replace(oldCondition, helpers);
 

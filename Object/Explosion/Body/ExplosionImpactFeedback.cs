@@ -34,8 +34,14 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
     public void Play(Vector3 worldPosition)
     {
+        Play(worldPosition, ModernTeamIdentity.ResolveExplosion(gameObject, GetComponent<Renderer>()));
+    }
+
+    internal void Play(Vector3 worldPosition, Color color)
+    {
         EnsureInitialized();
-        teamColor = ModernTeamIdentity.ResolveExplosion(gameObject, GetComponent<Renderer>());
+        teamColor = color;
+        enabled = true;
         LastWorldPosition = worldPosition;
         elapsed = 0f;
         IsPlaying = true;
@@ -96,6 +102,7 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
         if (normalized < 1f) return;
         IsPlaying = false;
+        enabled = false;
         coreRenderer.enabled = false;
         shockwave.enabled = false;
         impactLight.enabled = false;
@@ -141,7 +148,14 @@ public class ExplosionImpactFeedback : MonoBehaviour
         shockwave = ring.AddComponent<LineRenderer>();
         shockwave.useWorldSpace = false;
         shockwave.loop = true;
-        shockwave.positionCount = ShockwaveSegments;
+        Vector3[] unitCircle = new Vector3[ShockwaveSegments];
+        for (int i = 0; i < unitCircle.Length; i++)
+        {
+            float angle = i * Mathf.PI * 2f / ShockwaveSegments;
+            unitCircle[i] = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+        }
+        shockwave.positionCount = unitCircle.Length;
+        shockwave.SetPositions(unitCircle);
         shockwave.widthMultiplier = 0.12f;
         shockwave.numCornerVertices = 2;
         shockwave.sharedMaterial = shockwaveMaterial;
@@ -287,12 +301,7 @@ public class ExplosionImpactFeedback : MonoBehaviour
 
     private void UpdateShockwave(float radius, float alpha)
     {
-        for (int i = 0; i < ShockwaveSegments; i++)
-        {
-            float angle = i * Mathf.PI * 2f / ShockwaveSegments;
-            shockwave.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius,
-                0f, Mathf.Sin(angle) * radius));
-        }
+        shockwave.transform.localScale = new Vector3(radius, 1f, radius);
         Color color = teamColor;
         color.a = alpha;
         shockwave.startColor = color;

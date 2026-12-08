@@ -18,10 +18,11 @@ public class Bom_Base_CollisionManager : MonoBehaviour
             return true;
         }
 
-        Collider[] colliders = Physics.OverlapSphere(
-            BomGridRules.ToCell(cell), CellProbeRadius, ~0, QueryTriggerInteraction.Collide);
-        foreach (Collider candidateCollider in colliders)
+        int count = Library_Base.GetCellColliders(BomGridRules.ToCell(cell),
+            CellProbeRadius, QueryTriggerInteraction.Collide, out Collider[] colliders);
+        for (int i = 0; i < count; i++)
         {
+            Collider candidateCollider = colliders[i];
             if (candidateCollider == null ||
                 candidateCollider.transform == transform ||
                 candidateCollider.transform.IsChildOf(transform))

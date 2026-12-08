@@ -30,11 +30,38 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
     private readonly Dictionary<Vector3, GameObject> groundExplosions =
         new Dictionary<Vector3, GameObject>();
     private ExplosionPoolManager explosionPoolManager;
+    private ExplosionEffects effects;
+    private SoundManager soundManager;
+    private BlockCreateManager field;
+
+    internal BlockCreateManager Field
+    {
+        get
+        {
+            if (field == null)
+                field = GameObject.Find("Field").GetComponent<BlockCreateManager>();
+            return field;
+        }
+    }
+
+    internal void PlayExplosionEffects(GameObject explosion)
+    {
+        if (soundManager == null)
+        {
+            GameObject soundObject = GameObject.Find("SoundManager");
+            if (soundObject != null) soundManager = soundObject.GetComponent<SoundManager>();
+        }
+        if (soundManager != null) soundManager.PlaySoundEffect("EXPLOISON");
+
+        ModernExplosionBody visual = ModernVisualStyle.ApplyExplosion(explosion);
+        effects.Play(explosion.transform.position, visual.TeamColor);
+    }
 
     public void Initialize(PoolerType type)
     {
         ObjectPooler_Base pooler = ObjectPoolerFactory.Create(gameObject, type);
         explosionPoolManager = new ExplosionPoolManager(pooler);
+        effects = new ExplosionEffects(transform);
     }
 
     public virtual void Rainbow_RPC(string materialType) { }

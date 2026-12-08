@@ -7,7 +7,6 @@ public class Bom_Online : Bom_Base
     protected override void AddComponentInstanceManager(){
         cInsManager = gameObject.AddComponent<InstanceManager_Online>();
         cPhotonView = GetComponent<PhotonView>();
-        cInsManager.SetPothonView(cPhotonView.ViewID);
     }
  
 
@@ -46,18 +45,11 @@ public class Bom_Online : Bom_Base
     }
 
     [PunRPC]
-    public void InstantiateInstancePool_RPC(Vector3 position){
-        if(null == cInsManager){
-            return;
-        }
-        cInsManager.InstantiateInstancePool_Base(position);
-    }
-    [PunRPC]
-    public void DestroyInstancePool_RPC(){
-        if(null == cInsManager){
-            return;
-        }
-        cInsManager.DestroyInstancePool_Base();
+    public void InstantiateExplosionBatch_RPC(Vector3[] positions, PhotonMessageInfo message)
+    {
+        if (cInsManager == null || message.Sender != cPhotonView.Controller) return;
+        foreach (Vector3 position in positions)
+            cInsManager.InstantiateInstancePool_Base(position);
     }
 
     [PunRPC]
