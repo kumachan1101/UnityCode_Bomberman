@@ -21,6 +21,8 @@ public sealed class TouchGestureRecognizer
         public float startTime;
         public float maximumDistance;
         public long sequence;
+        public bool canTap;
+        public bool joystick;
     }
 
     public const int NoPointer = int.MinValue;
@@ -43,7 +45,7 @@ public sealed class TouchGestureRecognizer
         TapMaximumDuration = Mathf.Max(0.01f, tapMaximumDuration);
     }
 
-    public void PointerDown(int pointerId, Vector2 position, float time)
+    public void PointerDown(int pointerId, Vector2 position, float time, bool canTap = true)
     {
         // WebGL can reuse a finger id immediately after a fast flick. If the
         // preceding end event was skipped, never inherit its movement state.
@@ -55,15 +57,20 @@ public sealed class TouchGestureRecognizer
             startPosition = position,
             currentPosition = position,
             startTime = time,
-            sequence = nextSequence++
+            sequence = nextSequence++,
+            canTap = canTap
         };
     }
 
     public void PointerDownForMovement(int pointerId, Vector2 position, float time)
     {
-        PointerDown(pointerId, position, time);
-        if (movementPointer == NoPointer)
+        PointerDown(pointerId, position, time, canTap: false);
+        gestures[pointerId].joystick = true;
+        if (movementPointer == NoPointer || !gestures[movementPointer].joystick)
+        {
             movementPointer = pointerId;
+            Movement = Vector2.zero;
+        }
     }
 
     public void PointerMove(int pointerId, Vector2 position)
@@ -75,11 +82,18 @@ public sealed class TouchGestureRecognizer
         Vector2 delta = position - gesture.startPosition;
         gesture.maximumDistance = Mathf.Max(gesture.maximumDistance, delta.magnitude);
 
-        if (movementPointer == NoPointer && gesture.maximumDistance >= DragThreshold)
+        Vector2 direction = CalculateMovement(delta);
+        float deadZoneSquared = JoystickController.ResponseDeadZone * JoystickController.ResponseDeadZone;
+        bool canTakeOverNeutralJoystick = gesture.joystick &&
+            direction.sqrMagnitude > deadZoneSquared && Movement.sqrMagnitude <= deadZoneSquared;
+        if ((movementPointer == NoPointer && delta.sqrMagnitude >= DragThreshold * DragThreshold) ||
+            canTakeOverNeutralJoystick)
+        {
             movementPointer = pointerId;
+        }
 
         if (movementPointer == pointerId)
-            Movement = CalculateMovement(delta);
+            Movement = direction;
     }
 
     public TouchGestureResult PointerUp(int pointerId, Vector2 position, float time)
@@ -89,7 +103,7 @@ public sealed class TouchGestureRecognizer
 
         PointerMove(pointerId, position);
         bool wasMovementPointer = movementPointer == pointerId;
-        bool isTap = !wasMovementPointer &&
+        bool isTap = gesture.canTap && !wasMovementPointer &&
             gesture.maximumDistance < DragThreshold &&
             time - gesture.startTime <= TapMaximumDuration;
 
@@ -147,7 +161,11 @@ public sealed class TouchGestureRecognizer
         GestureState candidate = null;
         foreach (KeyValuePair<int, GestureState> pair in gestures)
         {
-            if (pair.Value.maximumDistance < DragThreshold) continue;
+            Vector2 delta = pair.Value.currentPosition - pair.Value.startPosition;
+            float threshold = pair.Value.joystick
+                ? DragThreshold * 2f * JoystickController.ResponseDeadZone
+                : DragThreshold;
+            if (delta.sqrMagnitude < threshold * threshold) continue;
             if (candidate == null || pair.Value.sequence < candidate.sequence)
             {
                 candidateId = pair.Key;
@@ -162,6 +180,7 @@ public sealed class TouchGestureRecognizer
 }
 
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(-50)]
 public sealed class TouchGestureInputController : MonoBehaviour
 {
     private const float TapMaximumDuration = 0.3f;
@@ -174,8 +193,11 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private const int MaxBrowserSamples = 256;
     private const int BrowserSampleSize = 7;
     private const float TouchMouseGracePeriod = 0.35f;
+    private const float BrowserTouchReleaseGracePeriod = 0.10f;
     private readonly int[] browserSamples = new int[MaxBrowserSamples * BrowserSampleSize];
-    private bool useBrowserTouch;
+    private bool browserBridgeAvailable;
+    private bool browserOwnsInput;
+    private float nextUnityTouchInputTime;
     private float nextMouseInputTime;
 
     private enum BrowserTouchPhase { Down, Move, Up, Cancel, Active, Reset }
@@ -184,11 +206,11 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private static extern int BombermanInitializeWebTouch();
 
     [DllImport("__Internal")]
-    private static extern int BombermanReadWebTouch([Out] int[] samples, int capacity);
+    private static extern int BombermanReadWebTouch([Out] int[] samples, int capacity,
+        int screenWidth, int screenHeight);
 #endif
 
     private readonly HashSet<int> ignoredPointers = new HashSet<int>();
-    private readonly HashSet<int> movementOnlyPointers = new HashSet<int>();
     private readonly HashSet<int> observedPointers = new HashSet<int>();
     private readonly List<RaycastResult> raycastResults = new List<RaycastResult>();
 
@@ -220,9 +242,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
         lastInputScreenWidth = Screen.width;
         lastInputScreenHeight = Screen.height;
 #if UNITY_WEBGL && !UNITY_EDITOR
-        useBrowserTouch = BombermanInitializeWebTouch() != 0;
-        if (useBrowserTouch && joystickController != null)
-            joystickController.DisableUiPointerInput();
+        browserBridgeAvailable = BombermanInitializeWebTouch() != 0;
 #endif
         // Unity 2021 WebGL does not consistently forward pointer-drag callbacks to
         // the legacy joystick. Use the direct pointer stream on every platform.
@@ -244,21 +264,26 @@ public sealed class TouchGestureInputController : MonoBehaviour
         recognizer.DragThreshold = CalculateDragThreshold();
         observedPointers.Clear();
 #if UNITY_WEBGL && !UNITY_EDITOR
-        if (useBrowserTouch)
+        int browserCount = ReadBrowserSamples();
+        if (browserCount > 0)
         {
-            ReadBrowserTouches();
-            if (Time.unscaledTime >= nextMouseInputTime) ProcessMouse();
+            SetBrowserInputOwnership(true);
+            ReadBrowserTouches(browserCount);
         }
-        else
-#endif
+        else if (Time.unscaledTime >= nextUnityTouchInputTime)
         {
+            SetBrowserInputOwnership(false);
             ReadUnityTouches();
+            if (Input.touchCount == 0 && Time.unscaledTime >= nextMouseInputTime) ProcessMouse();
         }
+#else
+        ReadUnityTouches();
+        if (Input.touchCount == 0) ProcessMouse();
+#endif
 
         // Reconcile both input paths even when a release event was dropped.
         recognizer.CancelPointersExcept(observedPointers);
         ignoredPointers.RemoveWhere(pointerId => !observedPointers.Contains(pointerId));
-        movementOnlyPointers.RemoveWhere(pointerId => !observedPointers.Contains(pointerId));
         if (joystickController != null)
             joystickController.ReconcileUiPointer(observedPointers);
 
@@ -274,21 +299,38 @@ public sealed class TouchGestureInputController : MonoBehaviour
                 observedPointers.Add(touch.fingerId);
             ProcessTouch(touch);
         }
-        if (Input.touchCount == 0)
-            ProcessMouse();
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    private void ReadBrowserTouches()
+    private int ReadBrowserSamples()
     {
-        int count = BombermanReadWebTouch(browserSamples, MaxBrowserSamples);
-        if (count == 0) return;
-        nextMouseInputTime = Time.unscaledTime + TouchMouseGracePeriod;
+        return browserBridgeAvailable
+            ? BombermanReadWebTouch(browserSamples, MaxBrowserSamples, Screen.width, Screen.height)
+            : 0;
+    }
+
+    private void SetBrowserInputOwnership(bool ownsInput)
+    {
+        if (browserOwnsInput == ownsInput) return;
+        browserOwnsInput = ownsInput;
+        ResetInput();
+        if (joystickController != null)
+            joystickController.SetUiPointerInputEnabled(!ownsInput && stageControlsAvailable);
+    }
+
+    private void ReadBrowserTouches(int count)
+    {
+        float now = Time.unscaledTime;
         for (int index = 0; index < count; index++)
         {
             int offset = index * BrowserSampleSize;
             int id = browserSamples[offset];
             BrowserTouchPhase phase = (BrowserTouchPhase)browserSamples[offset + 1];
+            if (phase != BrowserTouchPhase.Reset)
+            {
+                nextUnityTouchInputTime = now + BrowserTouchReleaseGracePeriod;
+                nextMouseInputTime = now + TouchMouseGracePeriod;
+            }
             Vector2 position = new Vector2(browserSamples[offset + 2], browserSamples[offset + 3]);
             Vector2 previous = new Vector2(browserSamples[offset + 4], browserSamples[offset + 5]);
             float time = browserSamples[offset + 6] * 0.001f;
@@ -307,7 +349,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
                     CancelPointer(id);
                     break;
                 case BrowserTouchPhase.Active:
-                    observedPointers.Add(id);
+                    ObservePointer(id, position, previous, time);
                     break;
                 case BrowserTouchPhase.Reset:
                     ResetInput();
@@ -353,9 +395,12 @@ public sealed class TouchGestureInputController : MonoBehaviour
         SetControlState(joystickArea, available, available);
         ResetInput();
 #if UNITY_WEBGL && !UNITY_EDITOR
-        if (useBrowserTouch)
-            BombermanReadWebTouch(browserSamples, MaxBrowserSamples);
+        SetBrowserInputOwnership(false);
+        nextUnityTouchInputTime = 0f;
+        ReadBrowserSamples();
 #endif
+        if (joystickController != null)
+            joystickController.SetUiPointerInputEnabled(available);
     }
 
     private void ProcessTouch(Touch touch)
@@ -400,6 +445,24 @@ public sealed class TouchGestureInputController : MonoBehaviour
         if (Input.GetMouseButtonUp(0)) EndPointer(MousePointerId, position, Time.unscaledTime);
     }
 
+    private void ObservePointer(int pointerId, Vector2 position, Vector2 start, float time)
+    {
+        observedPointers.Add(pointerId);
+        if (ignoredPointers.Contains(pointerId)) return;
+        if (recognizer.HasPointer(pointerId))
+        {
+            recognizer.PointerMove(pointerId, position);
+            return;
+        }
+
+        // Recover a held thumb from the browser snapshot even if neither a
+        // down nor a move event survived a viewport reset or a dropped frame.
+        if (IsInsideJoystick(start))
+            MovePointer(pointerId, position, start, time);
+        else if (IsInsideJoystick(position))
+            MovePointer(pointerId, position, position, time);
+    }
+
     private void StartPointer(int pointerId, Vector2 position, float time)
     {
         CancelPointer(pointerId);
@@ -423,11 +486,10 @@ public sealed class TouchGestureInputController : MonoBehaviour
                 ignoredPointers.Add(pointerId);
                 return;
             }
-            movementOnlyPointers.Add(pointerId);
             if (IsInsideJoystick(previousPosition))
                 recognizer.PointerDownForMovement(pointerId, GetJoystickScreenCenter(), time);
             else
-                recognizer.PointerDown(pointerId, previousPosition, time);
+                recognizer.PointerDown(pointerId, previousPosition, time, canTap: false);
         }
         recognizer.PointerMove(pointerId, position);
     }
@@ -435,17 +497,13 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private void EndPointer(int pointerId, Vector2 position, float time)
     {
         if (ignoredPointers.Remove(pointerId)) return;
-        TouchGestureResult result = recognizer.PointerUp(
-            pointerId, position, time);
-        bool movementOnly = movementOnlyPointers.Remove(pointerId);
-        if (!movementOnly && result == TouchGestureResult.BombTap)
+        if (recognizer.PointerUp(pointerId, position, time) == TouchGestureResult.BombTap)
             RequestDropBomb();
     }
 
     private void CancelPointer(int pointerId)
     {
         ignoredPointers.Remove(pointerId);
-        movementOnlyPointers.Remove(pointerId);
         recognizer.CancelPointer(pointerId);
     }
 
@@ -466,7 +524,6 @@ public sealed class TouchGestureInputController : MonoBehaviour
         // A physical joystick reacts when its edge is pressed; it does not require
         // the thumb to start exactly in the middle. Seed this gesture at the visual
         // center so tap-and-hold and drag both produce an immediate direction.
-        movementOnlyPointers.Add(pointerId);
         recognizer.PointerDownForMovement(pointerId, GetJoystickScreenCenter(), time);
         recognizer.PointerMove(pointerId, position);
     }
@@ -498,6 +555,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
             Transform current = result.gameObject.transform;
             while (current != null)
             {
+                if (current == joystickArea) return false;
                 Button button = current.GetComponent<Button>();
                 if (button != null && button.isActiveAndEnabled && button.IsInteractable())
                     return true;
@@ -510,7 +568,6 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private void ResetInput()
     {
         ignoredPointers.Clear();
-        movementOnlyPointers.Clear();
         observedPointers.Clear();
         if (recognizer != null) recognizer.Reset();
         if (joystickController != null)

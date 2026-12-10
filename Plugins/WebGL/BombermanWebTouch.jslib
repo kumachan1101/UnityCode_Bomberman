@@ -5,71 +5,112 @@ mergeInto(LibraryManager.library, {
       return 0;
     if (Module.bombermanWebTouch) return 1;
 
-    var input = { events: [], touches: new Map() };
+    var input = { events: [], touches: new Map(), resync: false };
     Module.bombermanWebTouch = input;
 
-    function reset() {
+    function discardEvents() {
       input.events.length = 0;
-      input.events.push([0, 5, 0, 0, 0, 0, 0]);
+      input.resync = true;
+    }
+
+    function releaseTouches() {
+      discardEvents();
       input.touches.clear();
     }
 
     function record(event, phase) {
-      var rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) { reset(); return; }
-      var scaleX = canvas.width / rect.width;
-      var scaleY = canvas.height / rect.height;
-      function project(touch) {
-        return [
-          Math.round((touch.clientX - rect.left) * scaleX),
-          Math.round((rect.bottom - touch.clientY) * scaleY)
-        ];
-      }
       var active = new Map();
       for (var i = 0; i < event.touches.length; i++) {
         var touch = event.touches[i];
-        if (touch.target === canvas) {
-          active.set(touch.identifier, project(touch));
-        }
+        if (touch.target !== canvas) continue;
+        var position = [touch.clientX, touch.clientY];
+        var previous = input.touches.get(touch.identifier);
+        active.set(touch.identifier, { position: position, start: previous ? previous.start : position });
       }
-      if (input.events.length > 128) reset();
+
+      var time = Math.round(performance.now());
       for (var i = 0; i < event.changedTouches.length; i++) {
         var touch = event.changedTouches[i];
         if (touch.target !== canvas) continue;
-        var point = active.get(touch.identifier) || project(touch);
-        var previous = input.touches.get(touch.identifier) || point;
-        input.events.push([touch.identifier, phase, point[0], point[1],
-          previous[0], previous[1], Math.round(performance.now())]);
+        var contact = active.get(touch.identifier);
+        var point = contact ? contact.position : [touch.clientX, touch.clientY];
+        if (phase === 0 && contact) contact.start = point;
+        if (input.resync) continue;
+        if (input.events.length >= 128) {
+          discardEvents();
+          continue;
+        }
+        var previous = input.touches.get(touch.identifier);
+        input.events.push([touch.identifier, phase, point, previous ? previous.position : point, time]);
       }
       input.touches = active;
     }
 
+    // Read the document's complete contact list even when another HTML element
+    // receives the event. Only touches that began on the canvas enter the game.
     var options = { passive: true, capture: true };
-    canvas.addEventListener('touchstart', function (event) { record(event, 0); }, options);
-    canvas.addEventListener('touchmove', function (event) { record(event, 1); }, options);
-    canvas.addEventListener('touchend', function (event) { record(event, 2); }, options);
-    canvas.addEventListener('touchcancel', function (event) { record(event, 3); }, options);
-    window.addEventListener('blur', reset);
-    window.addEventListener('pagehide', reset);
-    window.addEventListener('resize', reset);
+    document.addEventListener('touchstart', function (event) { record(event, 0); }, options);
+    document.addEventListener('touchmove', function (event) { record(event, 1); }, options);
+    document.addEventListener('touchend', function (event) { record(event, 2); }, options);
+    document.addEventListener('touchcancel', function (event) { record(event, 3); }, options);
+    window.addEventListener('blur', releaseTouches);
+    window.addEventListener('pagehide', releaseTouches);
+    // Browser chrome can resize the canvas during a held drag. Keep physical
+    // contacts and reproject them into the new viewport on the next read.
+    window.addEventListener('resize', function () {
+      if (input.touches.size || input.events.length) discardEvents();
+    });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) reset();
+      if (document.hidden) releaseTouches();
     });
     return 1;
   },
 
-  BombermanReadWebTouch: function (buffer, capacity) {
+  BombermanReadWebTouch: function (buffer, capacity, width, height) {
     var input = Module.bombermanWebTouch;
-    if (!input) return 0;
-    var events = input.events;
-    input.events = [];
-    input.touches.forEach(function (position, id) {
-      events.push([id, 4, position[0], position[1], position[0], position[1], 0]);
-    });
-    var count = Math.min(events.length, capacity);
-    for (var i = 0; i < count; i++) {
-      HEAP32.set(events[i], (buffer >> 2) + 7 * i);
+    if (!input || capacity < 1) return 0;
+    if (!input.resync && input.events.length === 0 && input.touches.size === 0) return 0;
+
+    var rect = Module['canvas'].getBoundingClientRect();
+    if (!rect.width || !rect.height || width < 1 || height < 1) {
+      input.events.length = 0;
+      input.resync = true;
+      return 0;
     }
+
+    var scaleX = width / rect.width;
+    var scaleY = height / rect.height;
+    var offset = buffer >> 2;
+    var count = 0;
+    function write(id, phase, point, previous, time) {
+      if (count >= capacity) return;
+      var index = offset + count++ * 7;
+      HEAP32[index] = id;
+      HEAP32[index + 1] = phase;
+      HEAP32[index + 2] = Math.round((point[0] - rect.left) * scaleX);
+      HEAP32[index + 3] = Math.round((rect.bottom - point[1]) * scaleY);
+      HEAP32[index + 4] = Math.round((previous[0] - rect.left) * scaleX);
+      HEAP32[index + 5] = Math.round((rect.bottom - previous[1]) * scaleY);
+      HEAP32[index + 6] = time;
+    }
+
+    if (input.resync || input.events.length + input.touches.size > capacity) {
+      HEAP32.fill(0, offset, offset + 7);
+      HEAP32[offset + 1] = 5;
+      count = 1;
+    } else {
+      for (var i = 0; i < input.events.length; i++) {
+        var entry = input.events[i];
+        write(entry[0], entry[1], entry[2], entry[3], entry[4]);
+      }
+    }
+    input.events.length = 0;
+    input.resync = false;
+
+    var time = Math.round(performance.now());
+    input.touches.forEach(function (contact, id) {
+      write(id, 4, contact.position, contact.start, time);
+    });
     return count;
   }
 });

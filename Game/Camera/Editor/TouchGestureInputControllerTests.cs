@@ -1,3 +1,4 @@
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -147,6 +148,88 @@ public sealed class TouchGestureInputControllerTests
         Assert.That(recognizer.Movement, Is.EqualTo(Vector2.zero));
         Assert.That(recognizer.PointerUp(50, new Vector2(302f, 201f), 0.2f),
             Is.EqualTo(TouchGestureResult.BombTap));
+    }
+
+    [Test]
+    public void ACenteredStaleThumbCannotLockOutTheNextJoystickDrag()
+    {
+        TouchGestureRecognizer recognizer = CreateRecognizer();
+        recognizer.PointerDownForMovement(1, Vector2.zero, 0f);
+        recognizer.PointerMove(1, Vector2.zero);
+        recognizer.PointerDownForMovement(2, Vector2.zero, 0.1f);
+        recognizer.PointerMove(2, Vector2.right * 40f);
+        Assert.That(recognizer.Movement, Is.EqualTo(Vector2.right));
+
+        recognizer.CancelPointer(2);
+        Assert.That(recognizer.Movement, Is.EqualTo(Vector2.zero));
+        Assert.That(recognizer.IsMoving, Is.False);
+    }
+
+    [Test]
+    public void JoystickGestureTakesPriorityOverAnEarlierFieldDrag()
+    {
+        TouchGestureRecognizer recognizer = CreateRecognizer();
+        recognizer.PointerDown(1, Vector2.zero, 0f);
+        recognizer.PointerMove(1, Vector2.up * 40f);
+        recognizer.PointerDownForMovement(2, Vector2.zero, 0.1f);
+        recognizer.PointerMove(2, Vector2.right * 40f);
+        Assert.That(recognizer.Movement, Is.EqualTo(Vector2.right));
+
+        recognizer.PointerMove(1, Vector2.zero);
+        recognizer.CancelPointer(2);
+        Assert.That(recognizer.Movement, Is.EqualTo(Vector2.zero));
+        Assert.That(recognizer.IsMoving, Is.False);
+    }
+
+    [Test]
+    public void RecoveredFieldContactCannotDropABomb()
+    {
+        TouchGestureRecognizer recognizer = CreateRecognizer();
+        recognizer.PointerDown(1, Vector2.zero, 0f, canTap: false);
+        Assert.That(recognizer.PointerUp(1, Vector2.one, 0.1f), Is.EqualTo(TouchGestureResult.None));
+    }
+
+    [Test]
+    public void HeldSnapshotRestoresLocalMovementAfterResetWithoutNewTouchEvents()
+    {
+        GameObject canvas = new GameObject("Touch canvas", typeof(RectTransform), typeof(Canvas));
+        try
+        {
+            GameObject joystickObject = new GameObject("JoystickPlayer", typeof(RectTransform),
+                typeof(JoystickController));
+            RectTransform joystick = (RectTransform)joystickObject.transform;
+            joystick.SetParent(canvas.transform, false);
+            joystick.sizeDelta = new Vector2(160f, 160f);
+            Canvas.ForceUpdateCanvases();
+
+            var controller = canvas.AddComponent<TouchGestureInputController>();
+            if (!controller.GestureModeEnabled) Invoke(controller, "Awake");
+            var playerInput = new PlayerInput();
+            Vector2 center = RectTransformUtility.WorldToScreenPoint(null,
+                joystick.TransformPoint(joystick.rect.center));
+            Vector2 heldOutsideJoystick = center + Vector2.right * 120f;
+
+            Invoke(controller, "ResetInput");
+            Invoke(controller, "ObservePointer", 7, heldOutsideJoystick, center, 1f);
+            Invoke(controller, "ApplyMovement");
+            playerInput.UpdateInput();
+            Assert.That(playerInput.GetJoystickVector().x, Is.GreaterThan(0.8f));
+
+            Invoke(controller, "EndPointer", 7, heldOutsideJoystick, 1.1f);
+            Invoke(controller, "ApplyMovement");
+            playerInput.UpdateInput();
+            Assert.That(playerInput.GetJoystickVector(), Is.EqualTo(Vector3.zero));
+        }
+        finally
+        {
+            Object.DestroyImmediate(canvas);
+        }
+    }
+
+    private static void Invoke(TouchGestureInputController controller, string method, params object[] args)
+    {
+        typeof(TouchGestureInputController).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(controller, args);
     }
 
     private static TouchGestureRecognizer CreateRecognizer()

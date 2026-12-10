@@ -122,6 +122,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 
     public void OnPointerDown(PointerEventData eventData)
     {
+        if (uiPointerActive && eventData?.pointerId != uiPointerId) return;
         UpdateFromUiPointer(eventData);
     }
 
@@ -139,10 +140,10 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         UpdateGestureHandle(new Vector2(moveVector.x, moveVector.z));
     }
 
-    public void DisableUiPointerInput()
+    public void SetUiPointerInputEnabled(bool enabled)
     {
-        uiPointerInputEnabled = false;
-        ReleaseUiPointer();
+        uiPointerInputEnabled = enabled;
+        if (!enabled) ReleaseUiPointer();
     }
 
     public void ReconcileUiPointer(ICollection<int> activePointers)

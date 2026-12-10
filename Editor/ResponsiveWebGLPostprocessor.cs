@@ -8,8 +8,8 @@ using UnityEngine;
 public static class ResponsiveWebGLPostprocessor
 {
     public const string Marker = "Bomberman responsive mobile canvas";
-    public const string PublicReleaseDate = "2026-12-08";
-    public const string PublicVersion = "1.11.4";
+    public const string PublicReleaseDate = "2026-12-10";
+    public const string PublicVersion = "1.11.5";
     public static readonly string[] BrowserAudioFileNames =
     {
         "bomb_place_soft.wav",
