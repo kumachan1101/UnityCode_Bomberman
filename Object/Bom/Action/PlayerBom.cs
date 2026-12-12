@@ -59,6 +59,11 @@ public class PlayerBom : MonoBehaviour
         cBomListManager.Add(bom);
     }
 
+    public int GetAvailableBomCount()
+    {
+        return cBomListManager.GetAvailableCount(Get<int>(GetKind.BomNum));
+    }
+
     public bool IsBomAvailable(Vector3 position)
     {
         int iBomNum = (int)cBomConfigManager.Get(GetKind.BomNum);

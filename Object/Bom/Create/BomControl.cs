@@ -54,8 +54,9 @@ public class BomControl : MonoBehaviourPunCallbacks
 	}
 
     public GameObject DropBom(BomParameters bomParams){
-		MakeBom_RPC(bomParams);
-        soundManager.PlaySoundEffect("DROPBOMB");
+        tempBom = null;
+        MakeBom_RPC(bomParams);
+        if (tempBom != null) soundManager.PlaySoundEffect("DROPBOMB");
         return tempBom;
     }
 

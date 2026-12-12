@@ -7,7 +7,7 @@ public class BomListManager
 
     public void Add(GameObject bom)
     {
-        bomList.Add(bom);
+        if (bom != null) bomList.Add(bom);
     }
 
     // リストから指定されたGameObjectを削除
@@ -26,9 +26,7 @@ public class BomListManager
 
     public bool IsBomAvailable(Vector3 position, int maxBomNum)
     {
-        // Unity treats destroyed objects as null. Remove their slots before scanning live bombs.
-        bomList.RemoveAll(bom => bom == null);
-        if (maxBomNum <= GetCurrentBomNum())
+        if (GetAvailableCount(maxBomNum) == 0)
         {
             return false;
         }
@@ -39,6 +37,13 @@ public class BomListManager
         }
 
         return true;
+    }
+
+    public int GetAvailableCount(int maximum)
+    {
+        // Unity treats destroyed bombs as null. Give their slots back before counting.
+        bomList.RemoveAll(bom => bom == null);
+        return Mathf.Max(0, maximum - GetCurrentBomNum());
     }
 
     private int GetCurrentBomNum()

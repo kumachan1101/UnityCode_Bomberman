@@ -585,6 +585,8 @@ public sealed class ModernBombVisual : MonoBehaviour
     private MaterialPropertyBlock teamBandProperties;
     private bool initialized;
 
+    private float fuseStartedAt;
+
     public bool HasFuseLight => fuseLight != null;
     public bool HasFuseSmoke => fuseSmoke != null;
     public bool HasTeamBand => teamBandRenderer != null;
@@ -601,12 +603,20 @@ public sealed class ModernBombVisual : MonoBehaviour
         RefreshNow();
     }
 
+    public void BeginFuse()
+    {
+        fuseStartedAt = Time.time;
+    }
+
     private void Update()
     {
         if (!initialized) return;
-        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f);
-        ember.localScale = Vector3.one * Mathf.Lerp(0.075f, 0.115f, pulse);
-        fuseLight.intensity = Mathf.Lerp(0.65f, 1.8f, pulse);
+        float elapsed = Mathf.Clamp(Time.time - fuseStartedAt, 0f, Bom_Base.FuseSeconds);
+        float urgency = Mathf.InverseLerp(Bom_Base.FuseSeconds - 0.8f, Bom_Base.FuseSeconds, elapsed);
+        float phase = elapsed * 12f + urgency * urgency * 10f;
+        float pulse = 0.5f + 0.5f * Mathf.Sin(phase);
+        ember.localScale = Vector3.one * (Mathf.Lerp(0.075f, 0.115f, pulse) + 0.035f * urgency);
+        fuseLight.intensity = Mathf.Lerp(0.65f, 1.8f, pulse) + 0.6f * urgency;
         fuseLight.range = Mathf.Lerp(1.1f, 1.65f, pulse);
     }
 
@@ -1088,7 +1098,8 @@ public sealed class ModernItemVisual : MonoBehaviour
 
 public sealed class ModernExplosionBody : MonoBehaviour
 {
-    public const float VisibleLifetimeSeconds = 0.9f;
+    public const float VisibleLifetimeSeconds = Explosion_Base.ActiveDurationSeconds;
+    public const float MinimumLiveFlameAlpha = 0.30f;
 
     private Transform fireShell;
     private Transform hotCore;
@@ -1112,7 +1123,7 @@ public sealed class ModernExplosionBody : MonoBehaviour
 
     private void Update()
     {
-        Advance(Time.unscaledDeltaTime);
+        Advance(Time.deltaTime);
     }
 
     private void OnDisable()
@@ -1151,7 +1162,7 @@ public sealed class ModernExplosionBody : MonoBehaviour
         elapsed += Mathf.Max(0f, deltaTime);
         float normalized = Mathf.Clamp01(elapsed / VisibleLifetimeSeconds);
         float attack = Mathf.Clamp01(normalized / 0.16f);
-        float fade = 1f - Mathf.SmoothStep(0.42f, 1f, normalized);
+        float fade = 1f - Mathf.SmoothStep(0.48f, 1f, normalized);
         float flicker = 0.88f + Mathf.Sin(elapsed * 41f) * 0.08f;
 
         fireShell.localScale = new Vector3(
@@ -1161,16 +1172,14 @@ public sealed class ModernExplosionBody : MonoBehaviour
         hotCore.localScale = Vector3.one * Mathf.Lerp(0.18f, 0.54f, attack) * fade;
 
         Color outerColor = Color.Lerp(TeamColor, Color.white, Mathf.Lerp(0.24f, 0.04f, normalized));
-        outerColor.a = fade * 0.86f;
+        outerColor.a = Mathf.Lerp(MinimumLiveFlameAlpha, 0.96f, fade);
         Color coreColor = Color.Lerp(Color.white, TeamColor, 0.2f);
         coreColor.a = fade;
         VisualMaterialFactory.SetParticleColor(fireProperties, outerColor);
         VisualMaterialFactory.SetParticleColor(hotProperties, coreColor);
         fireRenderer.SetPropertyBlock(fireProperties);
         hotRenderer.SetPropertyBlock(hotProperties);
-
-        if (normalized < 1f) return;
-        Stop();
+        // The gameplay transition or pool return stops the live flame.
     }
 
     private void EnsureInitialized()

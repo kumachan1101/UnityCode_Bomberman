@@ -17,7 +17,9 @@ public class BomControl_Online : BomControl
     }
 
 	protected override void MakeBom_RPC(BomParameters bomParams){
-		tempBom = PhotonNetwork.Instantiate("Bom", bomParams.position, Quaternion.identity);
+        if (!PhotonNetwork.IsConnectedAndReady || !PhotonNetwork.InRoom) return;
+        tempBom = PhotonNetwork.Instantiate("Bom", bomParams.position, Quaternion.identity);
+        if (tempBom == null) return;
 		bomParams.viewID = tempBom.GetComponent<PhotonView>().ViewID;
 		photonView.RPC(nameof(MakeBom), RpcTarget.All, bomParams);
 	}

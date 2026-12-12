@@ -7,11 +7,4 @@ public class InstanceManager_CpuMode : InstanceManager_Base
         InstantiateInstancePool_Base(position);
     }
 
-    public override void DestroyInstancePool(GameObject instance)
-    {
-        gTemp = instance;
-        DestroyInstancePool_Base();
-    }
-
-
 }

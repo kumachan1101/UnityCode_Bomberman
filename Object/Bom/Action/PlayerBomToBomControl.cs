@@ -65,6 +65,7 @@ public class PlayerBomToBomControl : MonoBehaviour
             // 通常の爆弾投下と以下処理は共通化出来る。
             BomParameters bomParams = cPlayerBom.CreateBomParameters(dropPos, direction);
             GameObject cBom = cBomControl.DropBom(bomParams);
+            if (cBom == null) break;
             cPlayerBom.Add(cBom);
         }
     }

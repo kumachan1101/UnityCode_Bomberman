@@ -123,6 +123,17 @@ public class PlayerInput
         return joystickMove;
     }
 
+    public Vector3 GetMovementDirection()
+    {
+        if (joystickMove != Vector3.zero) return joystickMove;
+
+        float horizontal = (IsInputActive(InputAction.Right) ? 1f : 0f) -
+            (IsInputActive(InputAction.Left) ? 1f : 0f);
+        float vertical = (IsInputActive(InputAction.Up) ? 1f : 0f) -
+            (IsInputActive(InputAction.Down) ? 1f : 0f);
+        return Vector3.ClampMagnitude(new Vector3(horizontal, 0f, vertical), 1f);
+    }
+
     private void RefreshJoystickController()
     {
         GameObject joystickPlayer = GameObject.Find("JoystickPlayer");

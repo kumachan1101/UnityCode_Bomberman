@@ -93,19 +93,7 @@ public class BomBigBan_Common : MonoBehaviour
 			return false;
 		}
 
-        if(DestroyExistingExplosion(v3Temp)){
-            cInsManager.InstantiateInstancePool(v3Temp);
-        }
-        
-        return true;
-    }
-    protected bool DestroyExistingExplosion(Vector3 position)
-    {
-        GameObject existingExplosion = Library_Base.GetGameObjectAtExactPositionWithName(position, "Explosion");
-        if (existingExplosion != null)
-        {
-            cInsManager.DestroyInstancePool(existingExplosion);
-        }
+        cInsManager.InstantiateInstancePool(v3Temp);
         return true;
     }
 

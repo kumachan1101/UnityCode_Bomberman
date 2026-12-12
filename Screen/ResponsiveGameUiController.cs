@@ -3,6 +3,7 @@ using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(-100)]
 public sealed class ResponsiveGameUiController : MonoBehaviour
 {
     public static readonly Vector2 ReferenceResolution = new Vector2(1280f, 720f);

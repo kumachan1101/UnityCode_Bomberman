@@ -17,6 +17,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 	private Vector3 moveVector;
     private Vector3 uiPointerMoveVector;
     private bool uiPointerActive;
+    private int rawMovementPointer = TouchGestureRecognizer.NoPointer;
+    private bool UseUiPointer => uiPointerActive && uiPointerId != rawMovementPointer;
     private int uiPointerId;
     private bool uiPointerInputEnabled = true;
     private bool gestureControlEnabled;
@@ -47,16 +49,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
 
     private void OnDisable()
     {
-        if (sharedUiPointerController == this)
-        {
-            sharedUiPointerController = null;
-            sharedUiPointerMoveVector = Vector3.zero;
-        }
-        if (sharedGestureController == this)
-        {
-            sharedGestureController = null;
-            sharedGestureMoveVector = Vector3.zero;
-        }
+        ResetPointerState();
     }
 
     void FixedUpdate()
@@ -83,7 +76,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     }
 
 	public Vector3 GetMoveVector(){
-		return gestureControlEnabled && uiPointerActive
+		return gestureControlEnabled && UseUiPointer
             ? uiPointerMoveVector
             : moveVector;
 	}
@@ -94,9 +87,10 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
         ResetPointerState();
     }
 
-    public void SetGestureMoveVector(Vector2 direction)
+    public void SetGestureMoveVector(Vector2 direction, int pointerId = TouchGestureRecognizer.NoPointer)
     {
         if (!gestureControlEnabled) return;
+        rawMovementPointer = pointerId;
         Vector2 response = ShapeMovement(direction);
         moveVector = new Vector3(response.x, 0f, response.y);
         // Unity WebGL can deliver UI pointer-down but lose the following drag.
@@ -116,7 +110,8 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
             sharedGestureController = null;
             sharedGestureMoveVector = Vector3.zero;
         }
-        if (!uiPointerActive)
+        PublishUiPointer();
+        if (!UseUiPointer)
             UpdateGestureHandle(direction);
     }
 
@@ -155,6 +150,7 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     public void ResetPointerState()
     {
         moveVector = Vector3.zero;
+        rawMovementPointer = TouchGestureRecognizer.NoPointer;
         ReleaseUiPointer();
         if (sharedGestureController == this)
         {
@@ -168,7 +164,17 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
     {
         uiPointerActive = false;
         uiPointerMoveVector = Vector3.zero;
-        if (sharedUiPointerController == this)
+        PublishUiPointer();
+    }
+
+    private void PublishUiPointer()
+    {
+        if (UseUiPointer)
+        {
+            sharedUiPointerController = this;
+            sharedUiPointerMoveVector = uiPointerMoveVector;
+        }
+        else if (sharedUiPointerController == this)
         {
             sharedUiPointerController = null;
             sharedUiPointerMoveVector = Vector3.zero;
@@ -188,16 +194,13 @@ public class JoystickController : MonoBehaviour, IPointerDownHandler,
             Mathf.Min(area.rect.width, area.rect.height) * 0.34f, 1f);
         Vector2 direction = Vector2.ClampMagnitude(
             (localPoint - area.rect.center) / responseRadius, 1f);
-        // Keep UI pointer input separate from the full-screen recognizer. A WebGL
-        // browser can report both streams for one finger, and the raw stream may
-        // briefly publish zero; the active joystick must win until pointer-up.
         uiPointerActive = true;
         uiPointerId = eventData.pointerId;
         Vector2 response = ShapeMovement(direction);
         uiPointerMoveVector = new Vector3(response.x, 0f, response.y);
-        sharedUiPointerController = this;
-        sharedUiPointerMoveVector = uiPointerMoveVector;
-        UpdateGestureHandle(direction);
+        PublishUiPointer();
+        if (UseUiPointer)
+            UpdateGestureHandle(direction);
     }
 
     public static Vector2 ShapeMovement(Vector2 direction)

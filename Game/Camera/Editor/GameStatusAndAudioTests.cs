@@ -396,7 +396,7 @@ public sealed class GameStatusAndAudioTests
         Assert.That(magnetCell, Is.Not.Null);
         Assert.That(magnetCell.sizeDelta.x, Is.GreaterThan(100f));
         Assert.That(hud.GetCellValue("Fire"), Is.EqualTo("3 / NO MAX"));
-        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("3 / NO MAX"));
+        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("3 / 3"));
         Assert.That(hud.GetCellValue("Move"), Is.EqualTo("3 / 7"));
         Assert.That(hud.GetCellValue("Kick"), Is.EqualTo("NOT OWNED"));
         Assert.That(hud.GetCellValue("Invincible"), Is.EqualTo("NONE"));
@@ -418,7 +418,7 @@ public sealed class GameStatusAndAudioTests
         hud.RefreshNow();
 
         Assert.That(hud.GetCellValue("Fire"), Is.EqualTo("4 / NO MAX"));
-        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("4 / NO MAX"));
+        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("4 / 4"));
         Assert.That(hud.GetCellValue("Move"), Is.EqualTo("4 / 7"));
         Assert.That(hud.GetCellValue("Kick"), Is.EqualTo("OWNED"));
         Assert.That(hud.GetCellMaxed("Kick"), Is.True);
@@ -440,7 +440,19 @@ public sealed class GameStatusAndAudioTests
         bomb.Request(ReqType.BomUp);
         hud.RefreshNow();
         Assert.That(hud.GetCellValue("Fire"), Is.EqualTo("6 / NO MAX"));
-        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("6 / NO MAX"));
+        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("6 / 6"));
+        var deployedBombs = new GameObject[6];
+        for (int i = 0; i < deployedBombs.Length; i++)
+        {
+            deployedBombs[i] = new GameObject("Deployed bomb slot");
+            bomb.Add(deployedBombs[i]);
+        }
+        hud.RefreshNow();
+        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("0 / 6"));
+        Assert.That(hud.GetCellActive("Bomb"), Is.False);
+        foreach (GameObject deployed in deployedBombs) Object.DestroyImmediate(deployed);
+        hud.RefreshNow();
+        Assert.That(hud.GetCellValue("Bomb"), Is.EqualTo("6 / 6"));
         Assert.That(hud.GetCellMaxed("Fire"), Is.False);
         Assert.That(hud.GetCellMaxed("Bomb"), Is.False);
         Assert.That(hud.GetCellValue("Move"), Is.EqualTo("7 / 7 MAX"));

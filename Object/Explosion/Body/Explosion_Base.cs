@@ -2,6 +2,8 @@ using UnityEngine;
 
 public class Explosion_Base : MonoBehaviour
 {
+    public const float ActiveDurationSeconds = 1f;
+
     protected ExplosionManager cExplosionManager;
     protected BlockCreateManager cField;
     protected bool bField = false;
@@ -24,7 +26,7 @@ public class Explosion_Base : MonoBehaviour
 
         cField = manager.Field;
         manager.PlayExplosionEffects(gameObject);
-        Invoke(nameof(hide), 1f);
+        Invoke(nameof(hide), ActiveDurationSeconds);
     }
 
     public void ReqCancel () {
@@ -34,6 +36,7 @@ public class Explosion_Base : MonoBehaviour
     protected virtual void hide()
     {
         if (!gameObject.activeInHierarchy) return;
+        cExplosionManager.EndLiveExplosion(gameObject);
         SetPosition(transform.position - Vector3.up);
         if (cField.IsMatchObjMove(transform.position))
             DestroySync(gameObject);

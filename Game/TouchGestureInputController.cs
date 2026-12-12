@@ -36,6 +36,7 @@ public sealed class TouchGestureRecognizer
     public float DragThreshold { get; set; }
     public float TapMaximumDuration { get; set; }
     public Vector2 Movement { get; private set; }
+    public int MovementPointer => movementPointer;
     public bool IsMoving { get { return movementPointer != NoPointer; } }
     public bool HasPointer(int pointerId) => gestures.ContainsKey(pointerId);
 
@@ -66,7 +67,7 @@ public sealed class TouchGestureRecognizer
     {
         PointerDown(pointerId, position, time, canTap: false);
         gestures[pointerId].joystick = true;
-        if (movementPointer == NoPointer || !gestures[movementPointer].joystick)
+        if (movementPointer == NoPointer)
         {
             movementPointer = pointerId;
             Movement = Vector2.zero;
@@ -84,10 +85,11 @@ public sealed class TouchGestureRecognizer
 
         Vector2 direction = CalculateMovement(delta);
         float deadZoneSquared = JoystickController.ResponseDeadZone * JoystickController.ResponseDeadZone;
-        bool canTakeOverNeutralJoystick = gesture.joystick &&
-            direction.sqrMagnitude > deadZoneSquared && Movement.sqrMagnitude <= deadZoneSquared;
+        bool canTakeOver = gesture.joystick && direction.sqrMagnitude > deadZoneSquared &&
+            (movementPointer == NoPointer || !gestures[movementPointer].joystick ||
+                Movement.sqrMagnitude <= deadZoneSquared);
         if ((movementPointer == NoPointer && delta.sqrMagnitude >= DragThreshold * DragThreshold) ||
-            canTakeOverNeutralJoystick)
+            canTakeOver)
         {
             movementPointer = pointerId;
         }
@@ -217,7 +219,6 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private TouchGestureRecognizer recognizer;
     private JoystickController joystickController;
     private DropBomBtn dropBomButton;
-    private BombButtonVisualFeedback bombFeedback;
     private RectTransform joystickArea;
     private bool gestureModeEnabled;
     private bool stageControlsAvailable = true;
@@ -237,7 +238,6 @@ public sealed class TouchGestureInputController : MonoBehaviour
         joystickArea = joystick as RectTransform;
         joystickController = joystick != null ? joystick.GetComponent<JoystickController>() : null;
         dropBomButton = bomb != null ? bomb.GetComponent<DropBomBtn>() : null;
-        bombFeedback = bomb != null ? bomb.GetComponent<BombButtonVisualFeedback>() : null;
         recognizer = new TouchGestureRecognizer(CalculateDragThreshold(), TapMaximumDuration);
         lastInputScreenWidth = Screen.width;
         lastInputScreenHeight = Screen.height;
@@ -457,7 +457,8 @@ public sealed class TouchGestureInputController : MonoBehaviour
 
         // Recover a held thumb from the browser snapshot even if neither a
         // down nor a move event survived a viewport reset or a dropped frame.
-        if (IsInsideJoystick(start))
+        float threshold = recognizer.DragThreshold;
+        if (IsInsideJoystick(start) || (position - start).sqrMagnitude >= threshold * threshold)
             MovePointer(pointerId, position, start, time);
         else if (IsInsideJoystick(position))
             MovePointer(pointerId, position, position, time);
@@ -510,7 +511,7 @@ public sealed class TouchGestureInputController : MonoBehaviour
     private void ApplyMovement()
     {
         if (joystickController != null)
-            joystickController.SetGestureMoveVector(recognizer.Movement);
+            joystickController.SetGestureMoveVector(recognizer.Movement, recognizer.MovementPointer);
     }
 
     private void BeginPointer(int pointerId, Vector2 position, float time)
@@ -530,12 +531,6 @@ public sealed class TouchGestureInputController : MonoBehaviour
 
     private void RequestDropBomb()
     {
-        if (bombFeedback == null)
-        {
-            Transform bomb = transform.Find("bom");
-            if (bomb != null) bombFeedback = bomb.GetComponent<BombButtonVisualFeedback>();
-        }
-        if (bombFeedback != null) bombFeedback.ShowTap();
         if (dropBomButton != null) dropBomButton.PushButton();
     }
 

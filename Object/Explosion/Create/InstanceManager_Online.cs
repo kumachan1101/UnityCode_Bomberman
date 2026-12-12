@@ -19,13 +19,6 @@ public class InstanceManager_Online : InstanceManager_Base
         InstantiateInstancePool_Base(position);
     }
 
-    public override void DestroyInstancePool(GameObject instance)
-    {
-        if (!CanSendExplosion()) return;
-        instanceQueue.Enqueue(instance);
-        DestroyInstancePool_Base();
-    }
-
     public override void DestroyInstance(GameObject instance)
     {
         if (instance == null) return;

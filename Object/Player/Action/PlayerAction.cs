@@ -1,6 +1,5 @@
 ﻿
 using UnityEngine;
-using System.Collections.Generic;
 using System;
 public interface IPlayerActionStrategy
 {
@@ -31,27 +30,17 @@ public abstract class BasePlayerActionStrategy : IPlayerActionStrategy
 
 public class PlayerActionStrategy : BasePlayerActionStrategy
 {
-    private Dictionary<InputAction, Vector3> movementBindings;
-
-    // Action を受け取るように変更
     public PlayerActionStrategy(Action requestDropBomAction) : base(requestDropBomAction)
     {
-        movementBindings = new Dictionary<InputAction, Vector3>
-        {
-            { InputAction.Up, Vector3.forward },
-            { InputAction.Down, Vector3.back },
-            { InputAction.Left, Vector3.left },
-            { InputAction.Right, Vector3.right }
-        };
     }
 
     public override void UpdateStrategy(PlayerMovement playerMovement)
     {
         playerInput.UpdateInput();
-        Vector3? moveDirection = GetMoveDirection(playerInput);
-        if (moveDirection.HasValue)
+        Vector3 direction = playerInput.GetMovementDirection();
+        if (direction != Vector3.zero)
         {
-            playerMovement.Move(moveDirection.Value);
+            playerMovement.Move(direction);
         }
         else
         {
@@ -62,25 +51,6 @@ public class PlayerActionStrategy : BasePlayerActionStrategy
         {
             DropBom();
         }
-    }
-
-    private Vector3? GetMoveDirection(PlayerInput playerInput)
-    {
-        Vector3 joystickMove = playerInput.GetJoystickVector();
-        if (joystickMove != Vector3.zero)
-        {
-            return joystickMove;
-        }
-
-        foreach (var binding in movementBindings)
-        {
-            if (playerInput.IsInputActive(binding.Key))
-            {
-                return binding.Value;
-            }
-        }
-
-        return null;
     }
 }
 

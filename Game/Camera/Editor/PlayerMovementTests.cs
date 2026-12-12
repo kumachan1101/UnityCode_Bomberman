@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -211,6 +212,22 @@ public class PlayerMovementTests
         {
             if (joystickObject != null) Object.DestroyImmediate(joystickObject);
         }
+    }
+
+    [Test]
+    public void KeyboardDirectionCombinesDiagonalsAndCancelsOpposites()
+    {
+        var input = new PlayerInput();
+        var states = (Dictionary<InputAction, bool>)typeof(PlayerInput)
+            .GetField("inputStates", PrivateInstance).GetValue(input);
+        states[InputAction.Up] = true;
+        states[InputAction.Right] = true;
+        Assert.That(input.GetMovementDirection(), Is.EqualTo((Vector3.forward + Vector3.right).normalized));
+
+        states[InputAction.Down] = true;
+        Assert.That(input.GetMovementDirection(), Is.EqualTo(Vector3.right));
+        states[InputAction.Left] = true;
+        Assert.That(input.GetMovementDirection(), Is.EqualTo(Vector3.zero));
     }
 
     private void InvokePrivate(string methodName)

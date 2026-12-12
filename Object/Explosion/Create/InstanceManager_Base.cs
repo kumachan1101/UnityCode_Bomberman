@@ -1,14 +1,10 @@
 using UnityEngine;
-using Photon.Pun;
-using System.Collections.Generic;
 abstract public class InstanceManager_Base : MonoBehaviour
 {
     protected GameObject prefab;
     protected string resource;
 	protected ExplosionManager cExplosionManager;
-    public GameObject gTemp;
 
-    protected Queue<GameObject> instanceQueue = new Queue<GameObject>();
 	void Start()
 	{
 		 cExplosionManager = GameObject.Find("ExplosionManager").GetComponent<ExplosionManager>();
@@ -37,7 +33,6 @@ abstract public class InstanceManager_Base : MonoBehaviour
     }
 
 	public abstract void InstantiateInstancePool(Vector3 position);
-    public abstract void DestroyInstancePool(GameObject instance);
 
     public void InstantiateInstancePool_Base(Vector3 position)
 	{
@@ -57,20 +52,6 @@ abstract public class InstanceManager_Base : MonoBehaviour
 		}
     }
     
-
-    public void DestroyInstancePool_Base()
-    {
-        // キュー内のすべてのオブジェクトを処理
-        while (instanceQueue.Count > 0)
-        {
-            GameObject gtemp = instanceQueue.Dequeue(); // キューから取り出し
-            gtemp.GetComponent<Explosion_Base>().ReqCancel();
-
-            // キューに取り出したオブジェクトをエンキューする
-            cExplosionManager.EnqueueObject(gtemp);
-        }
-    }
-	
 
     // プレハブをセットするメソッド
     public void SetPrefab(GameObject newPrefab)

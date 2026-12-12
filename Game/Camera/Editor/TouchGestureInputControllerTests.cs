@@ -1,6 +1,7 @@
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public sealed class TouchGestureInputControllerTests
 {
@@ -172,6 +173,8 @@ public sealed class TouchGestureInputControllerTests
         recognizer.PointerDown(1, Vector2.zero, 0f);
         recognizer.PointerMove(1, Vector2.up * 40f);
         recognizer.PointerDownForMovement(2, Vector2.zero, 0.1f);
+        recognizer.PointerMove(2, Vector2.zero);
+        Assert.That(recognizer.Movement, Is.EqualTo(Vector2.up));
         recognizer.PointerMove(2, Vector2.right * 40f);
         Assert.That(recognizer.Movement, Is.EqualTo(Vector2.right));
 
@@ -189,8 +192,9 @@ public sealed class TouchGestureInputControllerTests
         Assert.That(recognizer.PointerUp(1, Vector2.one, 0.1f), Is.EqualTo(TouchGestureResult.None));
     }
 
-    [Test]
-    public void HeldSnapshotRestoresLocalMovementAfterResetWithoutNewTouchEvents()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HeldSnapshotRestoresLocalMovementAfterResetWithoutNewTouchEvents(bool fieldDrag)
     {
         GameObject canvas = new GameObject("Touch canvas", typeof(RectTransform), typeof(Canvas));
         try
@@ -207,10 +211,11 @@ public sealed class TouchGestureInputControllerTests
             var playerInput = new PlayerInput();
             Vector2 center = RectTransformUtility.WorldToScreenPoint(null,
                 joystick.TransformPoint(joystick.rect.center));
-            Vector2 heldOutsideJoystick = center + Vector2.right * 120f;
+            Vector2 start = fieldDrag ? center + Vector2.right * 180f : center;
+            Vector2 heldOutsideJoystick = start + Vector2.right * 120f;
 
             Invoke(controller, "ResetInput");
-            Invoke(controller, "ObservePointer", 7, heldOutsideJoystick, center, 1f);
+            Invoke(controller, "ObservePointer", 7, heldOutsideJoystick, start, 1f);
             Invoke(controller, "ApplyMovement");
             playerInput.UpdateInput();
             Assert.That(playerInput.GetJoystickVector().x, Is.GreaterThan(0.8f));
@@ -223,6 +228,40 @@ public sealed class TouchGestureInputControllerTests
         finally
         {
             Object.DestroyImmediate(canvas);
+        }
+    }
+
+    [Test]
+    public void RawInputCanReverseAndStopWhileTheSameUiPointerIsStale()
+    {
+        var root = new GameObject("Joystick", typeof(RectTransform), typeof(JoystickController));
+        try
+        {
+            var joystick = root.GetComponent<JoystickController>();
+            var rect = (RectTransform)root.transform;
+            rect.sizeDelta = new Vector2(160f, 160f);
+            joystick.SetGestureControlEnabled(true);
+            var staleUi = new PointerEventData(null)
+            {
+                pointerId = 5,
+                position = RectTransformUtility.WorldToScreenPoint(null,
+                    rect.TransformPoint(rect.rect.center + Vector2.right * 40f))
+            };
+            joystick.OnPointerDown(staleUi);
+            Assert.That(joystick.GetMoveVector().x, Is.GreaterThan(0f));
+
+            joystick.SetGestureMoveVector(Vector2.left, staleUi.pointerId);
+            joystick.OnDrag(staleUi);
+            Assert.That(joystick.GetMoveVector().x, Is.LessThan(0f));
+            Assert.That(JoystickController.SharedMoveVector.x, Is.LessThan(0f));
+
+            joystick.SetGestureMoveVector(Vector2.zero, staleUi.pointerId);
+            Assert.That(joystick.GetMoveVector(), Is.EqualTo(Vector3.zero));
+            Assert.That(JoystickController.SharedMoveVector, Is.EqualTo(Vector3.zero));
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
         }
     }
 

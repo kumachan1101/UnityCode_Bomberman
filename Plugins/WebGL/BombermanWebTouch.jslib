@@ -5,7 +5,7 @@ mergeInto(LibraryManager.library, {
       return 0;
     if (Module.bombermanWebTouch) return 1;
 
-    var input = { events: [], touches: new Map(), resync: false };
+    var input = { events: [], touches: new Map(), resync: false, overflow: false };
     Module.bombermanWebTouch = input;
 
     function discardEvents() {
@@ -35,9 +35,10 @@ mergeInto(LibraryManager.library, {
         var contact = active.get(touch.identifier);
         var point = contact ? contact.position : [touch.clientX, touch.clientY];
         if (phase === 0 && contact) contact.start = point;
-        if (input.resync) continue;
+        if (input.overflow) continue;
         if (input.events.length >= 128) {
           discardEvents();
+          input.overflow = true;
           continue;
         }
         var previous = input.touches.get(touch.identifier);
@@ -94,11 +95,13 @@ mergeInto(LibraryManager.library, {
       HEAP32[index + 6] = time;
     }
 
-    if (input.resync || input.events.length + input.touches.size > capacity) {
+    var needsMoreSpace = input.events.length + input.touches.size + (input.resync ? 1 : 0) > capacity;
+    if (input.resync || needsMoreSpace) {
       HEAP32.fill(0, offset, offset + 7);
       HEAP32[offset + 1] = 5;
       count = 1;
-    } else {
+    }
+    if (!needsMoreSpace) {
       for (var i = 0; i < input.events.length; i++) {
         var entry = input.events[i];
         write(entry[0], entry[1], entry[2], entry[3], entry[4]);
@@ -106,6 +109,7 @@ mergeInto(LibraryManager.library, {
     }
     input.events.length = 0;
     input.resync = false;
+    input.overflow = false;
 
     var time = Math.round(performance.now());
     input.touches.forEach(function (contact, id) {

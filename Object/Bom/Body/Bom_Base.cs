@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class Bom_Base : MonoBehaviour
 {
+    public const float FuseSeconds = 3f;
+
     private static readonly HashSet<Bom_Base> activeBombs = new HashSet<Bom_Base>();
     public GameObject ExplosionPrefab;
     protected BlockCreateManager cField;
@@ -60,8 +62,8 @@ public class Bom_Base : MonoBehaviour
     void Start()
     {
         init();
-        //DelayMethodを3秒後に呼び出す
-        Invoke(nameof(Explosion), 3f);
+        if (TryGetComponent(out ModernBombVisual visual)) visual.BeginFuse();
+        Invoke(nameof(Explosion), FuseSeconds);
     }
 
     protected virtual void init(){
@@ -126,10 +128,7 @@ public class Bom_Base : MonoBehaviour
         moveManager.Explosion();
         transform.position = initialPosition;
 
-        if (DestroyExistingExplosion(initialPosition))
-        {
-            cInsManager.InstantiateInstancePool(initialPosition);
-        }
+        cInsManager.InstantiateInstancePool(initialPosition);
 
         // 各方向に爆風を生成
         ExplodeInAllDirections(transform.position);
@@ -170,18 +169,14 @@ public class Bom_Base : MonoBehaviour
 
     protected virtual ExplosionResult CreateExplosionAndCheckContinuation(Vector3 explosionPosition)
     {
-        // 爆風生成の異常チェック（壁の判定、既存爆風の破棄）
         if (!IsExplosionCreationValid(explosionPosition))
         {
             return ExplosionResult.Stop;
         }
 
-        if(DestroyExistingExplosion(explosionPosition)){
-            // 爆風生成処理（失敗時に Stop を返す）
-            if (!CreateExplosion(explosionPosition))
-            {
-                return ExplosionResult.Stop;
-            }
+        if (!CreateExplosion(explosionPosition))
+        {
+            return ExplosionResult.Stop;
         }
         // 継続判定
         return CanContinueExplosion(explosionPosition) ? ExplosionResult.Continue : ExplosionResult.Stop;
@@ -189,7 +184,7 @@ public class Bom_Base : MonoBehaviour
 
     /// <summary>
     /// 爆風生成が有効かどうかをチェックする
-    /// 壁や既存爆風の確認を行い、生成が無効な場合は false を返す
+    /// 壁があるマスでは生成しない
     /// </summary>
     protected bool IsExplosionCreationValid(Vector3 position)
     {
@@ -200,17 +195,6 @@ public class Bom_Base : MonoBehaviour
 
         return true;
     }
-
-    protected bool DestroyExistingExplosion(Vector3 position)
-    {
-        GameObject existingExplosion = Library_Base.GetGameObjectAtExactPositionWithName(position, "Explosion");
-        if (existingExplosion != null)
-        {
-            cInsManager.DestroyInstancePool(existingExplosion);
-        }
-        return true;
-    }
-
 
     /// <summary>
     /// 爆風を生成し、成功したかどうかを返す

@@ -510,7 +510,8 @@ public sealed class GameStatusHudController : MonoBehaviour
         }
 
         cells["Fire"].Set(FormatUnlimitedStatus(bomb.Get<int>(GetKind.FireNum)), true);
-        cells["Bomb"].Set(FormatUnlimitedStatus(bomb.Get<int>(GetKind.BomNum)), true);
+        int availableBombs = bomb.GetAvailableBomCount();
+        cells["Bomb"].Set(availableBombs + " / " + bomb.Get<int>(GetKind.BomNum), availableBombs > 0);
         float moveSpeed = movement.GetMoveSpeed();
         bool moveMaxed = moveSpeed >= PlayerMovement.MaximumMoveSpeed;
         cells["Move"].Set(FormatCappedStatus(moveSpeed,

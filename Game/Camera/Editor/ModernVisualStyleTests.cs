@@ -168,11 +168,51 @@ public class ModernVisualStyleTests
         Assert.That(explosion.transform.Find("ModernExplosionBody/FireShell"), Is.Not.Null);
         Assert.That(explosion.transform.Find("ModernExplosionBody/HotCore"), Is.Not.Null);
 
-        body.Advance(ModernExplosionBody.VisibleLifetimeSeconds + 0.05f);
+        body.Advance(Explosion_Base.ActiveDurationSeconds + 0.05f);
+        Assert.That(body.IsPlaying, Is.True);
+        Renderer flame = explosion.transform.Find("ModernExplosionBody/FireShell").GetComponent<Renderer>();
+        var color = new MaterialPropertyBlock();
+        flame.GetPropertyBlock(color);
+        Assert.That(flame.enabled, Is.True);
+        Assert.That(color.GetColor("_Color").a,
+            Is.GreaterThanOrEqualTo(ModernExplosionBody.MinimumLiveFlameAlpha));
+
+        ModernVisualStyle.ApplyGroundInlay(explosion);
         Assert.That(body.IsPlaying, Is.False);
+        Assert.That(flame.enabled, Is.False);
 
         Object.DestroyImmediate(explosion);
         Object.DestroyImmediate(teamMaterial);
+    }
+
+    [TestCase(PoolerType.Local)]
+    [TestCase(PoolerType.Tower)]
+    public void NewLiveBlastReplacesAnOldBlastOnTheSameCell(PoolerType type)
+    {
+        var root = new GameObject("Overlap explosion manager");
+        try
+        {
+            var manager = root.AddComponent<ExplosionManager_CpuMode>();
+            manager.Initialize(type);
+            var play = typeof(ExplosionManager).GetMethod("PlayExplosionEffects",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            GameObject first = manager.DequeueObject(ExplosionTypes.Explosion1);
+            GameObject second = manager.DequeueObject(ExplosionTypes.Explosion2);
+            Vector3 position = new Vector3(6f, 1f, 6f);
+            first.transform.position = position;
+            second.transform.position = position;
+            play.Invoke(manager, new object[] { first });
+            play.Invoke(manager, new object[] { second });
+
+            Assert.That(first.activeSelf, Is.False);
+            Assert.That(second.activeSelf, Is.True);
+            Assert.That(second.GetComponent<ModernExplosionBody>().IsPlaying, Is.True);
+            Assert.That(manager.GetExplosionList(), Is.Empty);
+        }
+        finally
+        {
+            Object.DestroyImmediate(root);
+        }
     }
 
     [TestCase(false)]

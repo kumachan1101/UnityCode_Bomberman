@@ -27,6 +27,8 @@ public static class ObjectPoolerFactory
 
 public class ExplosionManager : MonoBehaviourPunCallbacks
 {
+    private readonly Dictionary<Vector3, GameObject> liveExplosions =
+        new Dictionary<Vector3, GameObject>();
     private readonly Dictionary<Vector3, GameObject> groundExplosions =
         new Dictionary<Vector3, GameObject>();
     private ExplosionPoolManager explosionPoolManager;
@@ -46,6 +48,11 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
 
     internal void PlayExplosionEffects(GameObject explosion)
     {
+        Vector3 position = explosion.transform.position;
+        if (liveExplosions.TryGetValue(position, out GameObject previous) && previous != explosion)
+            EnqueueObject(previous);
+        liveExplosions[position] = explosion;
+
         if (soundManager == null)
         {
             GameObject soundObject = GameObject.Find("SoundManager");
@@ -54,7 +61,14 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
         if (soundManager != null) soundManager.PlaySoundEffect("EXPLOISON");
 
         ModernExplosionBody visual = ModernVisualStyle.ApplyExplosion(explosion);
-        effects.Play(explosion.transform.position, visual.TeamColor);
+        effects.Play(position, visual.TeamColor);
+    }
+
+    internal void EndLiveExplosion(GameObject explosion)
+    {
+        Vector3 position = explosion.transform.position;
+        if (liveExplosions.TryGetValue(position, out GameObject active) && active == explosion)
+            liveExplosions.Remove(position);
     }
 
     public void Initialize(PoolerType type)
@@ -123,6 +137,7 @@ public class ExplosionManager : MonoBehaviourPunCallbacks
     public void EnqueueObject(GameObject obj)
     {
         if (obj == null) return;
+        EndLiveExplosion(obj);
         Vector3 position = obj.transform.position;
         if (groundExplosions.TryGetValue(position, out GameObject ground) && ground == obj)
             groundExplosions.Remove(position);
